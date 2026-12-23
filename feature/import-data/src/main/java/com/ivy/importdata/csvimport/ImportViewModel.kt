@@ -144,7 +144,7 @@ class ImportViewModel @Inject constructor(
                     "Unable to decrypt this backup. Check the passphrase and file integrity."
                 _importStep.value = ImportStep.ENCRYPTED_BACKUP_PASSWORD
             } finally {
-                passphraseChars.fill('\\u0000')
+                passphraseChars.fill(0.toChar())
                 TestIdlingResource.decrement()
             }
         }

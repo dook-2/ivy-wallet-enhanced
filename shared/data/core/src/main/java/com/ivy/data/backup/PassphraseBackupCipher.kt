@@ -128,11 +128,12 @@ class PassphraseBackupCipher @Inject constructor() {
         cipher: Cipher,
     ) {
         val buffer = ByteArray(BUFFER_SIZE)
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            if (read == 0) continue
-            cipher.update(buffer, 0, read)?.let(output::write)
+        var read = input.read(buffer)
+        while (read >= 0) {
+            if (read > 0) {
+                cipher.update(buffer, 0, read)?.let(output::write)
+            }
+            read = input.read(buffer)
         }
         cipher.doFinal()?.let(output::write)
     }

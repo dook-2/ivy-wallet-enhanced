@@ -137,7 +137,10 @@ class DailyStatementCalculator @Inject constructor() {
                 }
                 StatementTransactionType.EXPENSE -> {
                     add(expenditure, transaction.sourceAmount)
-                    add(categoryExpenditure.getOrPut(transaction.categoryId) { mutableMapOf() }, transaction.sourceAmount)
+                    val categoryTotals = categoryExpenditure.getOrPut(transaction.categoryId) {
+                        mutableMapOf()
+                    }
+                    add(categoryTotals, transaction.sourceAmount)
                     move(transaction.sourceAccountId, transaction.sourceAmount, false)
                 }
                 StatementTransactionType.TRANSFER -> {

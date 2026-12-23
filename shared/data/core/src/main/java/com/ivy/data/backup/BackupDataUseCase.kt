@@ -85,6 +85,20 @@ class BackupDataUseCase @Inject constructor(
         clearCacheDir()
     }
 
+    /**
+     * Exports to an app-private staging file without routing a file:// URI
+     * through ContentResolver.
+     */
+    suspend fun exportToFile(zipFile: File) {
+        val jsonString = generateJsonBackup()
+        val jsonFile = createJsonDataFile(jsonString)
+        try {
+            zip(zipFile, listOf(jsonFile))
+        } finally {
+            jsonFile.delete()
+        }
+    }
+
     private fun createJsonDataFile(jsonString: String): File {
         val fileNamePrefix = "data"
         val fileNameSuffix = ".json"

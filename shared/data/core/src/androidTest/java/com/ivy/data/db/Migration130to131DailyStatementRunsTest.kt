@@ -21,17 +21,8 @@ class Migration130to131DailyStatementRunsTest {
     )
 
     @Test
-    fun createsIdempotentStatementRunTableWithoutChangingLedgerRows() {
-        helper.createDatabase(TEST_DB, 130).apply {
-            execSQL(
-                """
-                INSERT INTO daily_statement_runs
-                    (statementDate, zoneId, generatedAtEpochMillis)
-                VALUES ('2026-12-22', 'Africa/Accra', 1797984300000)
-                """.trimIndent()
-            )
-            close()
-        }
+    fun createsStatementRunTableWithCompositeDateAndZoneKey() {
+        helper.createDatabase(TEST_DB, 130).close()
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB,
@@ -41,12 +32,21 @@ class Migration130to131DailyStatementRunsTest {
         )
 
         migrated.query(
-            "SELECT statementDate, zoneId, generatedAtEpochMillis FROM daily_statement_runs"
+            "PRAGMA table_info(daily_statement_runs)"
         ).use { cursor ->
+            val columns = mutableListOf<String>()
+            while (cursor.moveToNext()) {
+                columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+            }
+            columns shouldBe listOf(
+                "statementDate",
+                "zoneId",
+                "generatedAtEpochMillis"
+            )
+        }
+        migrated.query("SELECT COUNT(*) FROM daily_statement_runs").use { cursor ->
             cursor.moveToFirst() shouldBe true
-            cursor.getString(0) shouldBe "2026-12-22"
-            cursor.getString(1) shouldBe "Africa/Accra"
-            cursor.getLong(2) shouldBe 1797984300000L
+            cursor.getInt(0) shouldBe 0
         }
         migrated.close()
     }

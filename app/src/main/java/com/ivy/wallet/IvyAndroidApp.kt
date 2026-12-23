@@ -4,16 +4,19 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
-import com.ivy.wallet.statement.DailyStatementAlarmScheduler
 import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
+import com.ivy.wallet.statement.DailyStatementAlarmScheduler
+import com.ivy.wallet.statement.DailyStatementNotificationPublisher
+import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import timber.log.Timber.DebugTree
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -33,6 +36,9 @@ class IvyAndroidApp : Application(), Configuration.Provider {
     @Inject
     lateinit var dailyStatementSchedulePreferences: DailyStatementSchedulePreferences
 
+    @Inject
+    lateinit var dailyStatementNotificationPublisher: DailyStatementNotificationPublisher
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -45,7 +51,16 @@ class IvyAndroidApp : Application(), Configuration.Provider {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (dailyStatementSchedulePreferences.isEnabled()) {
-                    catchUpDailyStatements()
+                    val now = Instant.now()
+                    val zone = ZoneId.systemDefault()
+                    val generated = catchUpDailyStatements(now, zone)
+                    val yesterday = now.atZone(zone).toLocalDate().minusDays(1)
+                    val generationTime = dailyStatementSchedulePreferences.generationTime()
+                    if (!now.atZone(zone).toLocalTime().isBefore(generationTime)) {
+                        generated.firstOrNull { it.date == yesterday }?.let {
+                            dailyStatementNotificationPublisher.publish(it)
+                        }
+                    }
                 }
             } catch (exception: Exception) {
                 Timber.e(exception, "Daily statement catch-up failed")

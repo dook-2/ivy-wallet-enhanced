@@ -21,5 +21,5 @@ data class SettingsState(
     val expenseRemindersPaused: Boolean = false,
     val expenseReminderActiveFrom: String = "07:00",
     val expenseReminderActiveUntil: String = "22:00",
-    val expenseReminderActiveDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    val expenseReminderActiveDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
 )

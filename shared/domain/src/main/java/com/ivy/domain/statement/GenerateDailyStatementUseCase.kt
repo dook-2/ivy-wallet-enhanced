@@ -1,5 +1,6 @@
 package com.ivy.domain.statement
 
+import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.TransactionRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -15,6 +16,7 @@ import javax.inject.Inject
  */
 class GenerateDailyStatementUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
+    private val accountRepository: AccountRepository,
     private val calculator: DailyStatementCalculator,
 ) {
     suspend operator fun invoke(
@@ -23,7 +25,11 @@ class GenerateDailyStatementUseCase @Inject constructor(
         generatedAt: Instant,
     ): DailyStatement {
         val ledger = transactionRepository.findAll().map(Transaction::toStatementTransaction)
-        val opening = calculator.calculateOpeningBalances(date, zoneId, ledger)
+        val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
+        val opening = accountRepository.findAll().associate { account ->
+            account.id.value to (ledgerOpening[account.id.value]
+                ?: mapOf(account.asset.code to java.math.BigDecimal.ZERO))
+        }
         return calculator.calculate(
             date = date,
             zoneId = zoneId,

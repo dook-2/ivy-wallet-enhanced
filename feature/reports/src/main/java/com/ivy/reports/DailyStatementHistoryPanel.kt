@@ -13,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,10 +24,16 @@ import java.math.BigDecimal
 @Composable
 fun DailyStatementHistoryPanel(
     modifier: Modifier = Modifier,
-    historyViewModel: DailyStatementHistoryViewModel = viewModel(),
+    historyViewModel: DailyStatementHistoryViewModel? = null,
 ) {
+    if (LocalInspectionMode.current) {
+        Text("Daily statements")
+        return
+    }
+    val model = historyViewModel ?: viewModel()
+
     LaunchedEffect(Unit) {
-        historyViewModel.loadHistory()
+        model.loadHistory()
     }
 
     Column(
@@ -39,31 +46,31 @@ fun DailyStatementHistoryPanel(
         ) {
             Text("Daily statements", fontWeight = FontWeight.Bold)
             TextButton(
-                onClick = { historyViewModel.generatePreviousDay() },
-                enabled = !historyViewModel.loading,
+                onClick = { model.generatePreviousDay() },
+                enabled = !model.loading,
             ) {
                 Text("Generate yesterday")
             }
         }
 
-        historyViewModel.error?.let { message ->
+        model.error?.let { message ->
             Text(message)
         }
 
-        historyViewModel.selectedStatement?.let { statement ->
+        model.selectedStatement?.let { statement ->
             StatementDetail(
                 statement = statement,
-                onClose = historyViewModel::clearSelection,
+                onClose = model::clearSelection,
             )
         }
 
-        if (historyViewModel.runs.isEmpty()) {
+        if (model.runs.isEmpty()) {
             Text("No statements generated yet.")
         } else {
-            historyViewModel.runs.forEach { run ->
+            model.runs.forEach { run ->
                 StatementHistoryRow(
                     run = run,
-                    onClick = { historyViewModel.openStatement(run) },
+                    onClick = { model.openStatement(run) },
                 )
             }
         }

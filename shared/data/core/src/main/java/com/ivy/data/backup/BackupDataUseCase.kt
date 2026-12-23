@@ -175,6 +175,53 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
+    /**
+     * File-based import path used for decrypted, app-private staging archives.
+     * Avoids routing a file:// URI through ContentResolver.
+     */
+    suspend fun importBackupFile(
+        backupFile: File,
+        onProgress: suspend (progressPercent: Double) -> Unit,
+        failOnError: Boolean = false,
+    ): ImportResult = withContext(dispatchersProvider.io) {
+        try {
+            val jsonString = extractAndReadBackupZip(backupFile, onProgress) ?: ""
+            importJson(jsonString, onProgress, clearCacheDir = true)
+        } catch (exception: Exception) {
+            Timber.e(exception, "File-based backup import error")
+            if (failOnError) throw exception
+            ImportResult(
+                rowsFound = 0,
+                transactionsImported = 0,
+                accountsImported = 0,
+                categoriesImported = 0,
+                failedRows = persistentListOf()
+            )
+        } finally {
+            dataObserver.post(DataWriteEvent.AllDataChange)
+        }
+    }
+
+    private suspend fun extractAndReadBackupZip(
+        backupFile: File,
+        onProgress: suspend (progressPercent: Double) -> Unit
+    ): String? {
+        val folderName = "backup" + System.currentTimeMillis()
+        val cacheFolderPath = File(context.cacheDir, folderName)
+        unzip(FileInputStream(backupFile), cacheFolderPath)
+        val filesArray = cacheFolderPath.listFiles()
+        onProgress(0.05)
+        if (filesArray == null || filesArray.isEmpty()) {
+            error("Couldn't unzip")
+        }
+        val filesList = filesArray.toList().filter { hasJsonExtension(it) }
+        onProgress(0.1)
+        if (filesList.size != 1) {
+            error("Didn't unzip exactly one file.")
+        }
+        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+    }
+
     private suspend fun extractAndReadBackupZip(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit

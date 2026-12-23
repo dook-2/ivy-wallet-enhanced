@@ -207,50 +207,52 @@ class BackupDataUseCase @Inject constructor(
         backupFile: File,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): String? {
-        val folderName = "backup" + System.currentTimeMillis()
-        val cacheFolderPath = File(context.cacheDir, folderName)
-        unzip(FileInputStream(backupFile), cacheFolderPath)
-        val filesArray = cacheFolderPath.listFiles()
-        onProgress(0.05)
-        if (filesArray == null || filesArray.isEmpty()) {
-            error("Couldn't unzip")
+        val cacheFolderPath = File.createTempFile("ivy-restore-", "", context.cacheDir).apply {
+            delete()
+            mkdirs()
         }
-        val filesList = filesArray.toList().filter { hasJsonExtension(it) }
-        onProgress(0.1)
-        if (filesList.size != 1) {
-            error("Didn't unzip exactly one file.")
+        try {
+            unzip(FileInputStream(backupFile), cacheFolderPath)
+            val filesArray = cacheFolderPath.listFiles()
+            onProgress(0.05)
+            if (filesArray == null || filesArray.isEmpty()) {
+                error("Couldn't unzip")
+            }
+            val filesList = filesArray.toList().filter { hasJsonExtension(it) }
+            onProgress(0.1)
+            if (filesList.size != 1) {
+                error("Didn't unzip exactly one file.")
+            }
+            return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+        } finally {
+            cacheFolderPath.deleteRecursively()
         }
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
     }
 
     private suspend fun extractAndReadBackupZip(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): String? {
-        val folderName = "backup" + System.currentTimeMillis()
-        val cacheFolderPath = File(context.cacheDir, folderName)
-
-        unzip(context, backupFileUri, cacheFolderPath)
-
-        val filesArray = cacheFolderPath.listFiles()
-
-        onProgress(0.05)
-
-        if (filesArray == null || filesArray.isEmpty()) {
-            error("Couldn't unzip")
+        val cacheFolderPath = File.createTempFile("ivy-restore-", "", context.cacheDir).apply {
+            delete()
+            mkdirs()
         }
-
-        val filesList = filesArray.toList().filter {
-            hasJsonExtension(it)
+        try {
+            unzip(context, backupFileUri, cacheFolderPath)
+            val filesArray = cacheFolderPath.listFiles()
+            onProgress(0.05)
+            if (filesArray == null || filesArray.isEmpty()) {
+                error("Couldn't unzip")
+            }
+            val filesList = filesArray.toList().filter { hasJsonExtension(it) }
+            onProgress(0.1)
+            if (filesList.size != 1) {
+                error("Didn't unzip exactly one file.")
+            }
+            return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+        } finally {
+            cacheFolderPath.deleteRecursively()
         }
-
-        onProgress(0.1)
-
-        if (filesList.size != 1) {
-            error("Didn't unzip exactly one file.")
-        }
-
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
     }
 
     suspend fun importJson(

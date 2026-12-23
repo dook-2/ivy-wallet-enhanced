@@ -46,8 +46,15 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                         )
                         if (!schedule.isWithinActiveHours(now, zone)) return@launch
 
-                        val snoozeDue = settings.snoozedUntil?.let { !it.isAfter(now) } == true
-                        if (snoozeDue) preferences.setSnoozedUntil(null)
+                        val snoozedUntil = settings.snoozedUntil
+                        if (snoozedUntil != null) {
+                            if (schedule.isWithinActiveHours(snoozedUntil, zone)) {
+                                // A regular slot that falls before the snooze deadline must
+                                // not break the snooze; the scheduler will arm the snooze time.
+                                if (snoozedUntil.isAfter(now)) return@launch
+                            }
+                            preferences.setSnoozedUntil(null)
+                        }
                         showReminder(context)
                     }
                     ExpenseReminderPreferences.ACTION_RESCHEDULE,

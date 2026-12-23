@@ -1,3 +1,5 @@
+@file:Suppress("TooGenericExceptionCaught")
+
 package com.ivy.wallet.statement
 
 import android.content.BroadcastReceiver
@@ -20,11 +22,20 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class DailyStatementAlarmReceiver : BroadcastReceiver() {
 
-    @Inject lateinit var scheduler: DailyStatementAlarmScheduler
-    @Inject lateinit var generateDailyStatement: GenerateDailyStatementUseCase
-    @Inject lateinit var catchUpDailyStatements: CatchUpDailyStatementsUseCase
-    @Inject lateinit var notificationPublisher: DailyStatementNotificationPublisher
-    @Inject lateinit var schedulePreferences: DailyStatementSchedulePreferences
+    @Inject
+    lateinit var scheduler: DailyStatementAlarmScheduler
+
+    @Inject
+    lateinit var generateDailyStatement: GenerateDailyStatementUseCase
+
+    @Inject
+    lateinit var catchUpDailyStatements: CatchUpDailyStatementsUseCase
+
+    @Inject
+    lateinit var notificationPublisher: DailyStatementNotificationPublisher
+
+    @Inject
+    lateinit var schedulePreferences: DailyStatementSchedulePreferences
 
     override fun onReceive(context: Context, intent: Intent?) {
         val pendingResult = goAsync()
@@ -46,7 +57,9 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
                     DailyStatementSchedulePreferences.ACTION_RESCHEDULE,
                     Intent.ACTION_BOOT_COMPLETED,
                     Intent.ACTION_TIME_CHANGED,
-                    Intent.ACTION_TIMEZONE_CHANGED -> Unit
+                    Intent.ACTION_TIMEZONE_CHANGED -> {
+                        // The finally block recalculates the next alarm for these events.
+                    }
                 }
             } catch (exception: Exception) {
                 // A failed generation is not recorded by the use case; the next

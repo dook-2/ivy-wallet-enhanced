@@ -2,6 +2,8 @@ package com.ivy.data.backup
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
+import com.ivy.data.db.IvyRoomDatabase
 import androidx.core.net.toUri
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.unzip
@@ -72,7 +74,8 @@ class BackupDataUseCase @Inject constructor(
     private val tagsReader: TagDao,
     private val tagAssociationReader: TagAssociationDao,
     private val tagsWriter: WriteTagDao,
-    private val tagAssociationWriter: WriteTagAssociationDao
+    private val tagAssociationWriter: WriteTagAssociationDao,
+    private val database: IvyRoomDatabase
 ) {
     suspend fun exportToFile(
         zipFileUri: Uri
@@ -146,7 +149,8 @@ class BackupDataUseCase @Inject constructor(
 
     suspend fun importBackupFile(
         backupFileUri: Uri,
-        onProgress: suspend (progressPercent: Double) -> Unit
+        onProgress: suspend (progressPercent: Double) -> Unit,
+        failOnError: Boolean = false,
     ): ImportResult = withContext(dispatchersProvider.io) {
         return@withContext try {
             val jsonString = try {
@@ -157,7 +161,8 @@ class BackupDataUseCase @Inject constructor(
 
             importJson(jsonString, onProgress, clearCacheDir = true)
         } catch (e: Exception) {
-            Timber.e("Import error: $e")
+            Timber.e(e, "Import error")
+            if (failOnError) throw e
             ImportResult(
                 rowsFound = 0,
                 transactionsImported = 0,
@@ -212,6 +217,7 @@ class BackupDataUseCase @Inject constructor(
 
         onProgress(0.4)
         insertDataToDb(completeData = ivyWalletCompleteData, onProgress = onProgress)
+        restoreSharedPreferences(ivyWalletCompleteData.sharedPrefs)
         onProgress(1.0)
 
         if (clearCacheDir) {
@@ -246,6 +252,7 @@ class BackupDataUseCase @Inject constructor(
         onProgress: suspend (progressPercent: Double) -> Unit = {}
     ) {
         withContext(dispatchersProvider.io) {
+            database.withTransaction {
             transactionWriter.saveMany(completeData.transactions)
             onProgress(0.6)
 
@@ -285,36 +292,33 @@ class BackupDataUseCase @Inject constructor(
                 settingsWriter.saveMany(completeData.settings)
             }
 
-            sharedPrefs.putBoolean(
-                SharedPrefs.SHOW_NOTIFICATIONS,
-                (completeData.sharedPrefs[SharedPrefs.SHOW_NOTIFICATIONS] ?: "true").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.APP_LOCK_ENABLED,
-                (completeData.sharedPrefs[SharedPrefs.APP_LOCK_ENABLED] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.HIDE_CURRENT_BALANCE,
-                (completeData.sharedPrefs[SharedPrefs.HIDE_CURRENT_BALANCE] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
-                (
-                        completeData.sharedPrefs[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE]
-                            ?: "false"
-                        ).toBoolean()
-            )
-
             plannedPayments.await()
             settings.await()
             tags.await()
             tagAssociations.await()
 
             onProgress(0.9)
+            }
         }
+    }
+
+    private fun restoreSharedPreferences(values: Map<String, String>) {
+        sharedPrefs.putBoolean(
+            SharedPrefs.SHOW_NOTIFICATIONS,
+            (values[SharedPrefs.SHOW_NOTIFICATIONS] ?: "true").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.APP_LOCK_ENABLED,
+            (values[SharedPrefs.APP_LOCK_ENABLED] ?: "false").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.HIDE_CURRENT_BALANCE,
+            (values[SharedPrefs.HIDE_CURRENT_BALANCE] ?: "false").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
+            (values[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE] ?: "false").toBoolean()
+        )
     }
 
     /** This is used to replace account & category Ids in backup data with existing Ids

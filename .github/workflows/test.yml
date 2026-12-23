@@ -28,11 +28,49 @@ jobs:
       - name: Install Android SDK platforms
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Create non-production Firebase config for CI
+        run: |
+          cat > app/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "ivy-wallet-ci",
+              "storage_bucket": "ivy-wallet-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef",
+                  "android_client_info": {
+                    "package_name": "com.ivy.wallet"
+                  }
+                },
+                "api_key": [
+                  {
+                    "current_key": "CI_ONLY_NOT_A_REAL_FIREBASE_API_KEY"
+                  }
+                ],
+                "services": {}
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug

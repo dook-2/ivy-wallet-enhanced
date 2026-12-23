@@ -49,11 +49,7 @@ object RoomDbModule {
     @Singleton
     fun provideIvyRoomDatabase(
         @ApplicationContext appContext: Context,
-    ): IvyRoomDatabase {
-        return IvyRoomDatabase.create(
-            applicationContext = appContext,
-        )
-    }
+    ): IvyRoomDatabase = IvyRoomDatabase.create(applicationContext = appContext)
 
     @Provides
     fun provideUserDao(db: IvyRoomDatabase): UserDao = db.userDao
@@ -72,6 +68,9 @@ object RoomDbModule {
 
     @Provides
     fun provideSettingsDao(db: IvyRoomDatabase): SettingsDao = db.settingsDao
+
+    @Provides
+    fun provideExchangeRatesDao(db: IvyRoomDatabase): ExchangeRatesDao = db.exchangeRatesDao
 
     @Provides
     fun provideLoanDao(db: IvyRoomDatabase): LoanDao = db.loanDao

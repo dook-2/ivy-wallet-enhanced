@@ -5,7 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
 import com.ivy.wallet.statement.DailyStatementAlarmScheduler
-import com.ivy.wallet.statement.DailyStatementSchedulePreferences
+import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

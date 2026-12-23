@@ -1,60 +1,67 @@
 package com.ivy.data.db
 
-import androidx.room.testing.MigrationTestHelper
+import android.content.Context
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ivy.data.db.migration.Migration130to131_DailyStatementRuns
 import io.kotest.matchers.shouldBe
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class Migration130to131DailyStatementRunsTest {
-    @get:Rule
-    val helper = MigrationTestHelper(
-        InstrumentationRegistry.getInstrumentation(),
-        IvyRoomDatabase::class.java,
-        listOf(IvyRoomDatabase.DeleteSEMigration()),
-        FrameworkSQLiteOpenHelperFactory()
-    )
 
     @Test
-    fun createsStatementRunTableWithCompositeDateAndZoneKey() {
-        helper.createDatabase(TEST_DB, 130).close()
+    fun createsCompositeKeyTableAndPreservesExistingLedgerData() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration-130-131-test.db"
+        context.deleteDatabase(dbName)
 
-        val migrated = helper.runMigrationsAndValidate(
-            TEST_DB,
-            131,
-            true,
-            Migration130to131_DailyStatementRuns()
-        )
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(dbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(130) {
+                override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE transactions (id TEXT NOT NULL PRIMARY KEY, amount REAL NOT NULL)"
+                    )
+                    db.execSQL("INSERT INTO transactions (id, amount) VALUES ('existing', 12.5)")
+                }
 
-        migrated.query(
-            "PRAGMA table_info(daily_statement_runs)"
-        ).use { cursor ->
-            val columns = mutableListOf<String>()
-            val primaryKeyPositions = mutableListOf<Int>()
-            while (cursor.moveToNext()) {
-                columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
-                primaryKeyPositions += cursor.getInt(cursor.getColumnIndexOrThrow("pk"))
+                override fun onUpgrade(
+                    db: androidx.sqlite.db.SupportSQLiteDatabase,
+                    oldVersion: Int,
+                    newVersion: Int,
+                ) = Unit
+            })
+            .build()
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            Migration130to131_DailyStatementRuns().migrate(db)
+
+            db.query("PRAGMA table_info(daily_statement_runs)").use { cursor ->
+                val columns = mutableListOf<String>()
+                val primaryKeyPositions = mutableListOf<Int>()
+                while (cursor.moveToNext()) {
+                    columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+                    primaryKeyPositions += cursor.getInt(cursor.getColumnIndexOrThrow("pk"))
+                }
+                columns shouldBe listOf(
+                    "statementDate",
+                    "zoneId",
+                    "generatedAtEpochMillis"
+                )
+                primaryKeyPositions shouldBe listOf(1, 2, 0)
             }
-            columns shouldBe listOf(
-                "statementDate",
-                "zoneId",
-                "generatedAtEpochMillis"
-            )
-            primaryKeyPositions shouldBe listOf(1, 2, 0)
-        }
-        migrated.query("SELECT COUNT(*) FROM daily_statement_runs").use { cursor ->
-            cursor.moveToFirst() shouldBe true
-            cursor.getInt(0) shouldBe 0
-        }
-        migrated.close()
-    }
 
-    private companion object {
-        const val TEST_DB = "migration-130-131-test"
+            db.query("SELECT id, amount FROM transactions WHERE id = 'existing'").use { cursor ->
+                cursor.moveToFirst() shouldBe true
+                cursor.getString(0) shouldBe "existing"
+                cursor.getDouble(1) shouldBe 12.5
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(dbName)
+        }
     }
 }

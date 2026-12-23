@@ -1,6 +1,5 @@
 package com.ivy.data.db
 
-import android.content.Context
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +11,10 @@ class Migration130to131DailyStatementRunsTest {
 
     @Test
     fun createsCompositeKeyTableAndPreservesExistingLedgerData() {
+        IvyRoomDatabase.migrations().any {
+            it.startVersion == 130 && it.endVersion == 131
+        } shouldBe true
+
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbName = "migration-130-131-test.db"
         context.deleteDatabase(dbName)

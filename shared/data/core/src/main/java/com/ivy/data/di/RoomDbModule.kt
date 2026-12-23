@@ -1,6 +1,8 @@
 package com.ivy.data.di
 
 import android.content.Context
+import com.ivy.data.backup.BackupTransactionRunner
+import com.ivy.data.backup.RoomBackupTransactionRunner
 import com.ivy.data.db.IvyRoomDatabase
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.BudgetDao
@@ -37,6 +39,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object RoomDbModule {
+
+    @Provides
+    fun provideBackupTransactionRunner(
+        runner: RoomBackupTransactionRunner,
+    ): BackupTransactionRunner = runner
 
     @Provides
     @Singleton

@@ -3,6 +3,7 @@ package com.ivy.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -357,25 +358,35 @@ class SettingsViewModel @Inject constructor(
     private fun setDailyStatementsEnabled(enabled: Boolean) {
         dailyStatementsEnabled.value = enabled
         viewModelScope.launch(Dispatchers.IO) {
-            dailyStatementSchedulePreferences.setEnabled(enabled)
-            if (enabled) {
-                catchUpDailyStatements()
+            try {
+                dailyStatementSchedulePreferences.setEnabled(enabled)
+                if (enabled) {
+                    catchUpDailyStatements()
+                }
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to update daily statement schedule", exception)
+            } finally {
+                context.sendBroadcast(
+                    Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                        .setPackage(context.packageName)
+                )
             }
-            context.sendBroadcast(
-                Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
-                    .setPackage(context.packageName)
-            )
         }
     }
 
     private fun setDailyStatementGenerationTime(time: LocalTime) {
         dailyStatementGenerationTime.value = time.toString()
         viewModelScope.launch(Dispatchers.IO) {
-            dailyStatementSchedulePreferences.setGenerationTime(time)
-            context.sendBroadcast(
-                Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
-                    .setPackage(context.packageName)
-            )
+            try {
+                dailyStatementSchedulePreferences.setGenerationTime(time)
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to update daily statement generation time", exception)
+            } finally {
+                context.sendBroadcast(
+                    Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                        .setPackage(context.packageName)
+                )
+            }
         }
     }
 

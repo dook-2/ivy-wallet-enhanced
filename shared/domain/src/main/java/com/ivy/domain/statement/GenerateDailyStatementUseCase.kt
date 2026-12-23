@@ -15,7 +15,7 @@ import javax.inject.Inject
  */
 class GenerateDailyStatementUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
-    private val calculator: DailyStatementCalculator = DailyStatementCalculator(),
+    private val calculator: DailyStatementCalculator,
 ) {
     suspend operator fun invoke(
         date: LocalDate,

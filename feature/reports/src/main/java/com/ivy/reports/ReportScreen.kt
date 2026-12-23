@@ -90,7 +90,8 @@ fun BoxWithConstraintsScope.ReportScreen(
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: ReportScreenState = ReportScreenState(),
-    onEventHandler: (ReportScreenEvent) -> Unit = {}
+    onEventHandler: (ReportScreenEvent) -> Unit = {},
+    showDailyStatementPanel: Boolean = true,
 ) {
     val legacyTransactions = state.transactions
     val nav = navigation()
@@ -140,8 +141,10 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
 
-        item {
-            DailyStatementHistoryPanel()
+        if (showDailyStatementPanel) {
+            item {
+                DailyStatementHistoryPanel()
+            }
         }
 
         item {
@@ -461,7 +464,7 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
             ),
         )
 
-        UI(state = state)
+        UI(state = state, showDailyStatementPanel = false)
     }
 }
 
@@ -524,7 +527,7 @@ private fun Preview_NO_FILTER(theme: Theme = Theme.LIGHT) {
             ),
         )
 
-        UI(state = state)
+        UI(state = state, showDailyStatementPanel = false)
     }
 }
 

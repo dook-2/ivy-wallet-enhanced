@@ -19,7 +19,7 @@ data class ExpenseReminderSettings(
     val paused: Boolean = false,
     val activeFrom: LocalTime = LocalTime.of(7, 0),
     val activeUntil: LocalTime = LocalTime.of(22, 0),
-    val activeDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     val snoozedUntil: Instant? = null,
 )
 
@@ -41,10 +41,10 @@ class ExpenseReminderPreferences @Inject constructor(
     suspend fun getSettings(): ExpenseReminderSettings {
         val values = context.dataStore.data.first()
         val activeDays = values[activeDaysKey]
-            ?.mapNotNull { name -> DayOfWeek.entries.firstOrNull { it.name == name } }
+            ?.mapNotNull { name -> DayOfWeek.values().firstOrNull { it.name == name } }
             ?.toSet()
             ?.takeIf { it.isNotEmpty() }
-            ?: DayOfWeek.entries.toSet()
+            ?: DayOfWeek.values().toSet()
         return ExpenseReminderSettings(
             enabled = values[enabledKey] ?: false,
             paused = values[pausedKey] ?: false,

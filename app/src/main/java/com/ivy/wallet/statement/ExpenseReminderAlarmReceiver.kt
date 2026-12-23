@@ -42,7 +42,7 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                         val schedule = ExpenseReminderSchedule(
                             activeFrom = settings.activeFrom,
                             activeUntil = settings.activeUntil,
-                            interval = Duration.ofHours(3),
+                            interval = Duration.ofHours(ExpenseReminderSchedule.DEFAULT_INTERVAL_HOURS),
                             activeDays = settings.activeDays,
                         )
                         if (!schedule.isWithinActiveHours(now, zone)) return@launch

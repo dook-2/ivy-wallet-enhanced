@@ -97,7 +97,21 @@ fun unzip(fileInputStream: FileInputStream, location: File) {
                 throw IOException("ZIP archive contains too many entries")
             }
 
-            val output = File(location, entry.name).canonicalFile
+            // ZIP entry names must be relative paths using ZIP's forward-slash
+            // separator. File(parent, child) can reinterpret a leading slash as
+            // a child path on some JVMs, so canonical containment alone is not
+            // sufficient to reject absolute archive entries.
+            val entryName = entry.name
+            if (
+                entryName.startsWith("/") ||
+                entryName.startsWith("\\") ||
+                entryName.contains('\\') ||
+                Regex("^[A-Za-z]:").containsMatchIn(entryName)
+            ) {
+                throw IOException("ZIP archive contains an absolute or platform-specific path")
+            }
+
+            val output = File(location, entryName).canonicalFile
             val outputPath = output.toPath()
             if (!outputPath.startsWith(root) || outputPath == root) {
                 throw IOException("ZIP entry attempts to write outside extraction directory")

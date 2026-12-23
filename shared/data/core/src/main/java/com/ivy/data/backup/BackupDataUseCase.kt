@@ -235,7 +235,7 @@ class BackupDataUseCase @Inject constructor(
             if (filesList.size != 1) {
                 error("Didn't unzip exactly one file.")
             }
-            return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+            return filesList[0].readText(Charsets.UTF_16)
         } finally {
             cacheFolderPath.deleteRecursively()
         }

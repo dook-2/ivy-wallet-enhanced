@@ -52,6 +52,19 @@ class DailyStatementScheduleTest {
         // 02:30 does not exist on this date; it resolves to 03:30 EDT.
         assertEquals(Instant.parse("2026-03-08T07:30:00Z"), result)
     }
+
+    @Test
+    fun doesNotScheduleTwiceDuringDstOverlap() {
+        val result = DailyStatementSchedule.nextOccurrence(
+            after = Instant.parse("2026-11-01T05:45:00Z"),
+            zoneId = ZoneId.of("America/New_York"),
+            localTime = LocalTime.of(1, 30),
+        )
+
+        // The earlier 01:30 occurrence has passed; schedule the next local date.
+        assertEquals(Instant.parse("2026-11-02T06:30:00Z"), result)
+    }
+
     @Test
     fun freshInstallOnlyGeneratesThePreviousLocalDate() {
         val yesterday = java.time.LocalDate.parse("2026-12-22")

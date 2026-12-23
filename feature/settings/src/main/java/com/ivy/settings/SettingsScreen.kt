@@ -1,5 +1,7 @@
 package com.ivy.settings
 
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,6 +77,7 @@ import com.ivy.wallet.ui.theme.modal.CurrencyModal
 import com.ivy.wallet.ui.theme.modal.DeleteModal
 import com.ivy.wallet.ui.theme.modal.NameModal
 import com.ivy.wallet.ui.theme.modal.ProgressModal
+import java.time.LocalTime
 import java.util.Locale
 
 @ExperimentalFoundationApi
@@ -91,6 +95,8 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         lockApp = uiState.lockApp,
         showNotifications = uiState.showNotifications,
+        dailyStatementsEnabled = uiState.dailyStatementsEnabled,
+        dailyStatementGenerationTime = uiState.dailyStatementGenerationTime,
         hideCurrentBalance = uiState.hideCurrentBalance,
         hideIncome = uiState.hideIncome,
         progressState = uiState.progressState,
@@ -115,6 +121,12 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSetShowNotifications = {
             viewModel.onEvent(SettingsEvent.SetShowNotifications(it))
+        },
+        onSetDailyStatementsEnabled = {
+            viewModel.onEvent(SettingsEvent.SetDailyStatementsEnabled(it))
+        },
+        onSetDailyStatementGenerationTime = {
+            viewModel.onEvent(SettingsEvent.SetDailyStatementGenerationTime(it))
         },
         onSetHideCurrentBalance = {
             viewModel.onEvent(SettingsEvent.SetHideCurrentBalance(it))
@@ -153,6 +165,8 @@ private fun BoxWithConstraintsScope.UI(
     onSetCurrency: (String) -> Unit,
     startDateOfMonth: Int = 1,
     showNotifications: Boolean = true,
+    dailyStatementsEnabled: Boolean = true,
+    dailyStatementGenerationTime: String = "00:05",
     hideCurrentBalance: Boolean = false,
     hideIncome: Boolean = false,
     progressState: Boolean = false,
@@ -162,6 +176,8 @@ private fun BoxWithConstraintsScope.UI(
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
+    onSetDailyStatementsEnabled: (Boolean) -> Unit = {},
+    onSetDailyStatementGenerationTime: (LocalTime) -> Unit = {},
     onSetTreatTransfersAsIncExp: (Boolean) -> Unit = {},
     onSetHideCurrentBalance: (Boolean) -> Unit = {},
     onSetHideIncome: (Boolean) -> Unit = {},
@@ -177,6 +193,7 @@ private fun BoxWithConstraintsScope.UI(
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
@@ -343,6 +360,36 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.show_notifications),
                 icon = R.drawable.ic_notification_m
             )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppSwitch(
+                lockApp = dailyStatementsEnabled,
+                onSetLockApp = onSetDailyStatementsEnabled,
+                text = "Generate daily statements",
+                description = "Automatically prepare the previous day's statement.",
+                icon = R.drawable.ic_notification_m
+            )
+
+            if (dailyStatementsEnabled) {
+                Spacer(Modifier.height(8.dp))
+                SettingsDefaultButton(
+                    icon = R.drawable.ic_notification_m,
+                    text = "Statement generation time",
+                    description = dailyStatementGenerationTime,
+                ) {
+                    val selectedTime = LocalTime.parse(dailyStatementGenerationTime)
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute ->
+                            onSetDailyStatementGenerationTime(LocalTime.of(hour, minute))
+                        },
+                        selectedTime.hour,
+                        selectedTime.minute,
+                        DateFormat.is24HourFormat(context),
+                    ).show()
+                }
+            }
 
             Spacer(Modifier.height(12.dp))
 

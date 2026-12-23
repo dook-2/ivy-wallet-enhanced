@@ -25,6 +25,7 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: DailyStatementAlarmScheduler
     @Inject lateinit var generateDailyStatement: GenerateDailyStatementUseCase
     @Inject lateinit var notificationService: NotificationService
+    @Inject lateinit var schedulePreferences: DailyStatementSchedulePreferences
 
     override fun onReceive(context: Context, intent: Intent?) {
         val pendingResult = goAsync()
@@ -32,6 +33,7 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
             try {
                 when (intent?.action) {
                     DailyStatementAlarmScheduler.ACTION_GENERATE_STATEMENT -> {
+                        if (!schedulePreferences.isEnabled()) return@launch
                         val zone = ZoneId.systemDefault()
                         val statementDate = LocalDate.now(zone).minusDays(1)
                         val statement = generateDailyStatement(

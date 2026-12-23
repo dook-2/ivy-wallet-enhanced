@@ -20,7 +20,7 @@ data class ExpenseReminderSchedule(
     val activeFrom: LocalTime = LocalTime.of(7, 0),
     val activeUntil: LocalTime = LocalTime.of(22, 0),
     val interval: Duration = Duration.ofHours(3),
-    val activeDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
 ) {
     init {
         require(!activeFrom.isAfter(activeUntil)) {

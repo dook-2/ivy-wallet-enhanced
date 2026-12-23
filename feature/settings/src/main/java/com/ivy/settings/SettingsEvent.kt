@@ -1,6 +1,7 @@
 package com.ivy.settings
 
 import com.ivy.domain.RootScreen
+import java.time.DayOfWeek
 import java.time.LocalTime
 
 sealed interface SettingsEvent {
@@ -13,6 +14,11 @@ sealed interface SettingsEvent {
     data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
     data class SetDailyStatementsEnabled(val enabled: Boolean) : SettingsEvent
     data class SetDailyStatementGenerationTime(val time: LocalTime) : SettingsEvent
+    data class SetExpenseRemindersEnabled(val enabled: Boolean) : SettingsEvent
+    data class SetExpenseRemindersPaused(val paused: Boolean) : SettingsEvent
+    data class SetExpenseReminderHours(val activeFrom: LocalTime, val activeUntil: LocalTime) : SettingsEvent
+    data class SetExpenseReminderDay(val day: DayOfWeek, val active: Boolean) : SettingsEvent
+    data object SnoozeExpenseReminders : SettingsEvent
     data class SetHideCurrentBalance(val hideCurrentBalance: Boolean) : SettingsEvent
     data class SetHideIncome(val hideIncome: Boolean) : SettingsEvent
     data class SetTransfersAsIncomeExpense(val treatTransfersAsIncomeExpense: Boolean) :

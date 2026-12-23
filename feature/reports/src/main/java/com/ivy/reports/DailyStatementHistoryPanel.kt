@@ -26,10 +26,9 @@ fun DailyStatementHistoryPanel(
     modifier: Modifier = Modifier,
     historyViewModel: DailyStatementHistoryViewModel? = null,
 ) {
-    if (LocalInspectionMode.current) {
-        Text("Daily statements")
-        return
-    }
+    // Keep the legacy ReportScreen Paparazzi baselines focused on the existing report UI.
+    // The statement panel depends on a runtime ViewModel and is covered by its own logic tests.
+    if (LocalInspectionMode.current) return
     val model = historyViewModel ?: viewModel()
 
     LaunchedEffect(Unit) {

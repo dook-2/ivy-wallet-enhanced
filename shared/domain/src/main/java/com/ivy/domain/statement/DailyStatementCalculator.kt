@@ -52,6 +52,51 @@ data class DailyStatement(
  * start of the period. Assets are kept separate and are never implicitly FX-converted.
  */
 class DailyStatementCalculator {
+    /**
+     * Derives the ledger opening position from all settled transactions before
+     * the requested local-day boundary. Ivy's current account schema has no
+     * separate opening-balance field, so this follows the existing ledger model.
+     */
+    fun calculateOpeningBalances(
+        date: LocalDate,
+        zoneId: ZoneId,
+        transactions: Iterable<StatementTransaction>,
+    ): Map<UUID, Map<String, BigDecimal>> {
+        val start = date.atStartOfDay(zoneId).toInstant()
+        val balances = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
+
+        fun apply(accountId: UUID, money: StatementMoney, positive: Boolean) {
+            val asset = money.normalizedAssetCode
+            val delta = if (positive) money.amount else money.amount.negate()
+            val account = balances.getOrPut(accountId) { mutableMapOf() }
+            account[asset] = (account[asset] ?: BigDecimal.ZERO).add(delta)
+        }
+
+        transactions.forEach { transaction ->
+            if (!transaction.settled || transaction.occurredAt >= start) return@forEach
+            when (transaction.type) {
+                StatementTransactionType.INCOME ->
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, true)
+                StatementTransactionType.EXPENSE ->
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, false)
+                StatementTransactionType.TRANSFER -> {
+                    val destinationId = requireNotNull(transaction.destinationAccountId) {
+                        "Transfer ${transaction.id} has no destination account"
+                    }
+                    require(destinationId != transaction.sourceAccountId) {
+                        "Transfer ${transaction.id} cannot transfer to the same account"
+                    }
+                    val destinationAmount = requireNotNull(transaction.destinationAmount) {
+                        "Transfer ${transaction.id} has no destination amount"
+                    }
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, false)
+                    apply(destinationId, destinationAmount, true)
+                }
+            }
+        }
+        return balances.mapValues { (_, values) -> values.toMap() }
+    }
+
     fun calculate(
         date: LocalDate,
         zoneId: ZoneId,

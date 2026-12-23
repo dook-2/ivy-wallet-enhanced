@@ -8,12 +8,12 @@ data class SettingsState(
     val currentTheme: Theme,
     val lockApp: Boolean,
     val showNotifications: Boolean,
-    val dailyStatementsEnabled: Boolean,
-    val dailyStatementGenerationTime: String,
     val hideCurrentBalance: Boolean,
     val hideIncome: Boolean,
     val treatTransfersAsIncomeExpense: Boolean,
     val startDateOfMonth: String,
     val progressState: Boolean,
-    val languageOptionVisible: Boolean
+    val languageOptionVisible: Boolean,
+    val dailyStatementsEnabled: Boolean = true,
+    val dailyStatementGenerationTime: String = "00:05",
 )

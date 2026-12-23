@@ -115,6 +115,19 @@ private fun StatementDetail(
             MoneyLines(statement.income)
             Text("Expenditure", fontWeight = FontWeight.SemiBold)
             MoneyLines(statement.expenditure)
+            Text("Account balances", fontWeight = FontWeight.SemiBold)
+            statement.accountBalances.toSortedMap(compareBy { it.toString() }).forEach { (accountId, balances) ->
+                Text("Account $accountId", fontWeight = FontWeight.Medium)
+                balances.opening.toSortedMap().forEach { (asset, amount) ->
+                    Text("Opening · $asset ${amount.toPlainString()}")
+                }
+                balances.movement.toSortedMap().forEach { (asset, amount) ->
+                    Text("Movement · $asset ${amount.toPlainString()}")
+                }
+                balances.closing.toSortedMap().forEach { (asset, amount) ->
+                    Text("Closing · $asset ${amount.toPlainString()}")
+                }
+            }
             Text("Generated: ${statement.generatedAt}")
             Text("Balances are recalculated from the current transaction ledger.")
         }

@@ -432,7 +432,8 @@ class RootActivity : AppCompatActivity(), RootScreen {
             Intent().apply {
                 action = Intent.ACTION_SEND
                 putExtra(Intent.EXTRA_STREAM, fileUri)
-                type = "application/zip"
+                // New exports are encrypted .ivybackup containers, not ZIP files.
+                type = "application/octet-stream"
             },
             null
         )

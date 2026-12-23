@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import com.ivy.domain.statement.GenerateDailyStatementUseCase
 import com.ivy.wallet.android.notification.IvyNotificationChannel
@@ -65,6 +66,7 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
                             statement.transactionCount,
                         )
                     }
+                    DailyStatementSchedulePreferences.ACTION_RESCHEDULE,
                     Intent.ACTION_BOOT_COMPLETED,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED -> Unit

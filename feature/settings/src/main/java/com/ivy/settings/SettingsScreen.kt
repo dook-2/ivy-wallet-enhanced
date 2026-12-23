@@ -199,7 +199,7 @@ private fun BoxWithConstraintsScope.UI(
     expenseRemindersPaused: Boolean = false,
     expenseReminderActiveFrom: String = "07:00",
     expenseReminderActiveUntil: String = "22:00",
-    expenseReminderActiveDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    expenseReminderActiveDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     hideCurrentBalance: Boolean = false,
     hideIncome: Boolean = false,
     progressState: Boolean = false,
@@ -532,7 +532,7 @@ private fun BoxWithConstraintsScope.UI(
                     text = "Active days",
                     style = UI.typo.nC.style(color = UI.colors.gray, fontWeight = FontWeight.Bold)
                 )
-                DayOfWeek.entries.forEach { day ->
+                DayOfWeek.values().forEach { day ->
                     AppSwitch(
                         lockApp = day in expenseReminderActiveDays,
                         onSetLockApp = { active -> onSetExpenseReminderDay(day, active) },

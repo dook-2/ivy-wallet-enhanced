@@ -16,7 +16,7 @@ object DailyStatementSchedule {
     fun nextOccurrence(
         after: Instant,
         zoneId: ZoneId,
-        localTime: LocalTime = LocalTime.of(0, 5),
+        localTime: LocalTime = LocalTime.of(DEFAULT_GENERATION_HOUR, DEFAULT_GENERATION_MINUTE),
     ): Instant {
         val localDate = after.atZone(zoneId).toLocalDate()
         val todayOccurrence = localDate.atTime(localTime).atZone(zoneId).toInstant()
@@ -44,4 +44,7 @@ object DailyStatementSchedule {
             .filterNot { it in generatedDates }
             .toList()
     }
+
+    private const val DEFAULT_GENERATION_HOUR = 0
+    private const val DEFAULT_GENERATION_MINUTE = 5
 }

@@ -86,4 +86,56 @@ class DailyStatementCalculatorTest {
         assertEquals(BigDecimal("40.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
     }
 
+    @Test
+    fun respectsDaylightSavingTimeWhenCalculatingLocalCalendarDay() {
+        val dstDate = LocalDate.parse("2026-03-08")
+        val dstZone = ZoneId.of("America/New_York")
+        val dstTransactions = listOf(
+            StatementTransaction(
+                UUID.randomUUID(),
+                StatementTransactionType.EXPENSE,
+                Instant.parse("2026-03-09T03:59:59Z"),
+                true,
+                accountA,
+                money("4.00"),
+            ),
+            StatementTransaction(
+                UUID.randomUUID(),
+                StatementTransactionType.EXPENSE,
+                Instant.parse("2026-03-09T04:00:00Z"),
+                true,
+                accountA,
+                money("9.00"),
+            ),
+        )
+
+        val result = calculator.calculate(
+            dstDate,
+            dstZone,
+            generatedAt,
+            dstTransactions,
+        )
+
+        assertEquals(23L * 60L * 60L, result.periodEndExclusive.epochSecond - result.periodStart.epochSecond)
+        assertEquals(1, result.transactionCount)
+        assertEquals(BigDecimal("4.00"), result.expenditure["GHS"])
+    }
+
+    @Test
+    fun acceptsZeroValueTransactionsWithoutFailingGeneration() {
+        val transaction = StatementTransaction(
+            UUID.randomUUID(),
+            StatementTransactionType.INCOME,
+            Instant.parse("2026-12-23T08:00:00Z"),
+            true,
+            accountA,
+            money("0.00"),
+        )
+
+        val result = calculator.calculate(date, zone, generatedAt, listOf(transaction))
+
+        assertEquals(1, result.transactionCount)
+        assertEquals(BigDecimal("0.00"), result.income["GHS"])
+    }
+
 }

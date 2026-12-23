@@ -1,0 +1,36 @@
+package com.ivy.wallet.statement
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import com.ivy.data.datastore.dataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
+import javax.inject.Inject
+import javax.inject.Singleton
+import java.time.LocalTime
+
+@Singleton
+class DailyStatementSchedulePreferences @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val generationMinuteKey = intPreferencesKey("daily_statement_generation_minute_of_day")
+
+    suspend fun generationTime(): LocalTime {
+        val minuteOfDay = context.dataStore.data.first()[generationMinuteKey]
+            ?: DEFAULT_GENERATION_MINUTE_OF_DAY
+        return LocalTime.of(minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR)
+    }
+
+    suspend fun setGenerationTime(time: LocalTime) {
+        val minuteOfDay = time.hour * MINUTES_PER_HOUR + time.minute
+        context.dataStore.edit { preferences ->
+            preferences[generationMinuteKey] = minuteOfDay
+        }
+    }
+
+    private companion object {
+        const val MINUTES_PER_HOUR = 60
+        const val DEFAULT_GENERATION_MINUTE_OF_DAY = 5 // 00:05 local time
+    }
+}

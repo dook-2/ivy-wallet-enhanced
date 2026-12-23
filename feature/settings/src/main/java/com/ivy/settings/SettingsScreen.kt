@@ -533,7 +533,6 @@ private fun BoxWithConstraintsScope.UI(
                 }
             }
 
-
             Spacer(Modifier.height(20.dp))
 
             AppSwitch(

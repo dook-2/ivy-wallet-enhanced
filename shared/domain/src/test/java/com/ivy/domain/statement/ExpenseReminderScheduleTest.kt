@@ -70,6 +70,19 @@ class ExpenseReminderScheduleTest {
         )
     }
 
+    @Test
+    fun identifiesSnoozeTimesOutsideActiveHours() {
+        val schedule = ExpenseReminderSchedule()
+        assertTrue(schedule.isWithinActiveHours(
+            Instant.parse("2026-12-23T21:30:00Z"),
+            accra,
+        ))
+        assertTrue(!schedule.isWithinActiveHours(
+            Instant.parse("2026-12-23T22:30:00Z"),
+            accra,
+        ))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsOvernightWindow() {
         ExpenseReminderSchedule(

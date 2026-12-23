@@ -77,6 +77,19 @@ class ExpenseReminderScheduleTest {
         )
     }
 
+
+    @Test
+    fun snoozeAfterNextRegularSlotIsScheduledOnceThatSlotHasPassed() {
+        val schedule = ExpenseReminderSchedule()
+        val next = schedule.nextOccurrence(
+            after = Instant.parse("2026-12-23T10:00:00Z"),
+            zoneId = accra,
+            snoozedUntil = Instant.parse("2026-12-23T11:00:00Z"),
+        )
+
+        assertEquals(Instant.parse("2026-12-23T11:00:00Z"), next)
+    }
+
     @Test
     fun skipsInactiveWeekdays() {
         val schedule = ExpenseReminderSchedule(

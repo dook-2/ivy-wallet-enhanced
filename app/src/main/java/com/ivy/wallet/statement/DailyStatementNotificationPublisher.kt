@@ -22,7 +22,9 @@ class DailyStatementNotificationPublisher @Inject constructor(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            return
+        }
 
         val expenditure = statement.expenditure.entries.joinToString { (asset, amount) ->
             "$asset ${amount.toPlainString()}"

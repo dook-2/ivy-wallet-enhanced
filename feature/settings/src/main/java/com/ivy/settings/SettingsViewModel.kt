@@ -467,7 +467,7 @@ class SettingsViewModel @Inject constructor(
     private fun snoozeExpenseReminders() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                expenseReminderPreferences.setSnoozedUntil(Instant.now().plus(Duration.ofHours(3)))
+                expenseReminderPreferences.setSnoozedUntil(Instant.now().plus(Duration.ofHours(ExpenseReminderSchedule.DEFAULT_INTERVAL_HOURS)))
             } catch (exception: Exception) {
                 Log.e("SettingsViewModel", "Unable to snooze expense reminders", exception)
             } finally {

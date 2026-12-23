@@ -362,7 +362,7 @@ class SettingsViewModel @Inject constructor(
                 } catch (exception: Exception) {
                     Log.e("SettingsViewModel", "Encrypted backup export failed", exception)
                 } finally {
-                    passphraseChars.fill('\u0000')
+                    passphraseChars.fill(0.toChar())
                     progressState.value = false
                 }
             }

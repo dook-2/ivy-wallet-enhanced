@@ -30,21 +30,15 @@ class CatchUpDailyStatementsUseCase @Inject constructor(
             .map { LocalDate.parse(it.statementDate) }
             .toSet()
 
-        val generatedStatements = mutableListOf<DailyStatement>()
-        // On a fresh install, start with yesterday. Otherwise scan from the
-        // earliest existing marker so an out-of-order manual generation cannot
-        // hide missing dates between existing statement runs.
-        var date = generatedDates.minOrNull() ?: yesterday
-        while (!date.isAfter(yesterday)) {
-            if (date !in generatedDates) {
-                generatedStatements += generateDailyStatement(
+        val generatedStatements = DailyStatementSchedule
+            .missingDatesThrough(yesterday, generatedDates)
+            .map { date ->
+                generateDailyStatement(
                     date = date,
                     zoneId = zoneId,
                     generatedAt = now,
                 )
             }
-            date = date.plusDays(1)
-        }
         return generatedStatements
     }
 }

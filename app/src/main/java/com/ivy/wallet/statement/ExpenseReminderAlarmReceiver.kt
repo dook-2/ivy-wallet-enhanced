@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.Instant
+import timber.log.Timber
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -62,11 +63,14 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED -> Unit
                 }
-            } catch (_: Exception) {
+            } catch (exception: Exception) {
                 // Scheduling is retried after the next app start or configuration change.
+                Timber.e(exception, "Expense reminder alarm handling failed")
             } finally {
                 try {
                     scheduler.scheduleNext()
+                } catch (exception: Exception) {
+                    Timber.e(exception, "Unable to reschedule expense reminder alarm")
                 } finally {
                     pendingResult.finish()
                 }

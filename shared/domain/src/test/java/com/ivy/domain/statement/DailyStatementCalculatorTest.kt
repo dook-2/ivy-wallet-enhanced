@@ -1,0 +1,71 @@
+package com.ivy.domain.statement
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+class DailyStatementCalculatorTest {
+    private val calculator = DailyStatementCalculator()
+    private val date = LocalDate.parse("2026-12-23")
+    private val zone = ZoneId.of("Africa/Accra")
+    private val generatedAt = Instant.parse("2026-12-24T00:05:00Z")
+    private val accountA = UUID.fromString("00000000-0000-0000-0000-000000000001")
+    private val accountB = UUID.fromString("00000000-0000-0000-0000-000000000002")
+    private val foodCategory = UUID.fromString("00000000-0000-0000-0000-000000000010")
+    private fun money(value: String, asset: String = "GHS") = StatementMoney(asset, BigDecimal(value))
+
+    @Test
+    fun incomeExpenseAndTransferReconcileWithoutCountingTransferAsExpenditure() {
+        val transactions = listOf(
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
+                Instant.parse("2026-12-23T08:00:00Z"), true, accountA, money("100.00")),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
+                Instant.parse("2026-12-23T10:00:00Z"), true, accountA, money("25.50"),
+                categoryId = foodCategory),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.TRANSFER,
+                Instant.parse("2026-12-23T12:00:00Z"), true, accountA, money("20.00"),
+                accountB, money("20.00")),
+        )
+        val result = calculator.calculate(date, zone, generatedAt, transactions,
+            openingBalances = mapOf(accountA to mapOf("GHS" to BigDecimal("50.00"))))
+        assertEquals(BigDecimal("100.00"), result.income["GHS"])
+        assertEquals(BigDecimal("25.50"), result.expenditure["GHS"])
+        assertEquals(3, result.transactionCount)
+        assertEquals(BigDecimal("4.50"), result.accountBalances[accountA]?.movement?.get("GHS"))
+        assertEquals(BigDecimal("54.50"), result.accountBalances[accountA]?.closing?.get("GHS"))
+        assertEquals(BigDecimal("20.00"), result.accountBalances[accountB]?.closing?.get("GHS"))
+        assertEquals(BigDecimal("25.50"), result.categoryExpenditure[foodCategory]?.get("GHS"))
+    }
+
+    @Test
+    fun excludesTransactionsOutsideLocalDayAndUnsettledTransactions() {
+        val transactions = listOf(
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
+                Instant.parse("2026-12-23T23:59:59Z"), true, accountA, money("5.00")),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
+                Instant.parse("2026-12-24T00:00:00Z"), true, accountA, money("7.00")),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
+                Instant.parse("2026-12-23T11:00:00Z"), false, accountA, money("99.00")),
+        )
+        val result = calculator.calculate(date, zone, generatedAt, transactions)
+        assertEquals(1, result.transactionCount)
+        assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
+    }
+
+    @Test
+    fun keepsDifferentCurrenciesSeparate() {
+        val transactions = listOf(
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
+                Instant.parse("2026-12-23T08:00:00Z"), true, accountA, money("10.00", "GHS")),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
+                Instant.parse("2026-12-23T09:00:00Z"), true, accountA, money("2.00", "USD")),
+        )
+        val result = calculator.calculate(date, zone, generatedAt, transactions)
+        assertEquals(BigDecimal("10.00"), result.income["GHS"])
+        assertEquals(BigDecimal("2.00"), result.income["USD"])
+    }
+}

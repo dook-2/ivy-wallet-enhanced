@@ -1,5 +1,12 @@
 package com.ivy.settings
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,7 +82,10 @@ import com.ivy.wallet.ui.theme.modal.CurrencyModal
 import com.ivy.wallet.ui.theme.modal.DeleteModal
 import com.ivy.wallet.ui.theme.modal.NameModal
 import com.ivy.wallet.ui.theme.modal.ProgressModal
+import java.time.DayOfWeek
+import java.time.LocalTime
 import java.util.Locale
+import java.time.format.TextStyle
 
 @ExperimentalFoundationApi
 @Composable
@@ -91,6 +102,13 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         lockApp = uiState.lockApp,
         showNotifications = uiState.showNotifications,
+        dailyStatementsEnabled = uiState.dailyStatementsEnabled,
+        dailyStatementGenerationTime = uiState.dailyStatementGenerationTime,
+        expenseRemindersEnabled = uiState.expenseRemindersEnabled,
+        expenseRemindersPaused = uiState.expenseRemindersPaused,
+        expenseReminderActiveFrom = uiState.expenseReminderActiveFrom,
+        expenseReminderActiveUntil = uiState.expenseReminderActiveUntil,
+        expenseReminderActiveDays = uiState.expenseReminderActiveDays,
         hideCurrentBalance = uiState.hideCurrentBalance,
         hideIncome = uiState.hideIncome,
         progressState = uiState.progressState,
@@ -115,6 +133,27 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSetShowNotifications = {
             viewModel.onEvent(SettingsEvent.SetShowNotifications(it))
+        },
+        onSetDailyStatementsEnabled = {
+            viewModel.onEvent(SettingsEvent.SetDailyStatementsEnabled(it))
+        },
+        onSetDailyStatementGenerationTime = {
+            viewModel.onEvent(SettingsEvent.SetDailyStatementGenerationTime(it))
+        },
+        onSetExpenseRemindersEnabled = {
+            viewModel.onEvent(SettingsEvent.SetExpenseRemindersEnabled(it))
+        },
+        onSetExpenseRemindersPaused = {
+            viewModel.onEvent(SettingsEvent.SetExpenseRemindersPaused(it))
+        },
+        onSetExpenseReminderHours = { from, until ->
+            viewModel.onEvent(SettingsEvent.SetExpenseReminderHours(from, until))
+        },
+        onSetExpenseReminderDay = { day, active ->
+            viewModel.onEvent(SettingsEvent.SetExpenseReminderDay(day, active))
+        },
+        onSnoozeExpenseReminders = {
+            viewModel.onEvent(SettingsEvent.SnoozeExpenseReminders)
         },
         onSetHideCurrentBalance = {
             viewModel.onEvent(SettingsEvent.SetHideCurrentBalance(it))
@@ -153,6 +192,13 @@ private fun BoxWithConstraintsScope.UI(
     onSetCurrency: (String) -> Unit,
     startDateOfMonth: Int = 1,
     showNotifications: Boolean = true,
+    dailyStatementsEnabled: Boolean = true,
+    dailyStatementGenerationTime: String = "00:05",
+    expenseRemindersEnabled: Boolean = false,
+    expenseRemindersPaused: Boolean = false,
+    expenseReminderActiveFrom: String = "07:00",
+    expenseReminderActiveUntil: String = "22:00",
+    expenseReminderActiveDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     hideCurrentBalance: Boolean = false,
     hideIncome: Boolean = false,
     progressState: Boolean = false,
@@ -162,6 +208,13 @@ private fun BoxWithConstraintsScope.UI(
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
+    onSetDailyStatementsEnabled: (Boolean) -> Unit = {},
+    onSetDailyStatementGenerationTime: (LocalTime) -> Unit = {},
+    onSetExpenseRemindersEnabled: (Boolean) -> Unit = {},
+    onSetExpenseRemindersPaused: (Boolean) -> Unit = {},
+    onSetExpenseReminderHours: (LocalTime, LocalTime) -> Unit = { _, _ -> },
+    onSetExpenseReminderDay: (DayOfWeek, Boolean) -> Unit = { _, _ -> },
+    onSnoozeExpenseReminders: () -> Unit = {},
     onSetTreatTransfersAsIncExp: (Boolean) -> Unit = {},
     onSetHideCurrentBalance: (Boolean) -> Unit = {},
     onSetHideIncome: (Boolean) -> Unit = {},
@@ -177,6 +230,17 @@ private fun BoxWithConstraintsScope.UI(
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
+    val context = LocalContext.current
+    val expenseReminderPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) onSetExpenseRemindersEnabled(true)
+    }
+    val dailyStatementPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) onSetDailyStatementsEnabled(true)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -343,6 +407,140 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.show_notifications),
                 icon = R.drawable.ic_notification_m
             )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppSwitch(
+                lockApp = dailyStatementsEnabled,
+                onSetLockApp = { enabled ->
+                    if (
+                        enabled &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        dailyStatementPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onSetDailyStatementsEnabled(enabled)
+                    }
+                },
+                text = "Generate daily statements",
+                description = "Automatically prepare the previous day's statement.",
+                icon = R.drawable.ic_notification_m
+            )
+
+            if (dailyStatementsEnabled) {
+                Spacer(Modifier.height(8.dp))
+                SettingsDefaultButton(
+                    icon = R.drawable.ic_notification_m,
+                    text = "Statement generation time",
+                    description = dailyStatementGenerationTime,
+                ) {
+                    val selectedTime = LocalTime.parse(dailyStatementGenerationTime)
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute ->
+                            onSetDailyStatementGenerationTime(LocalTime.of(hour, minute))
+                        },
+                        selectedTime.hour,
+                        selectedTime.minute,
+                        DateFormat.is24HourFormat(context),
+                    ).show()
+                }
+            }
+
+
+            Spacer(Modifier.height(20.dp))
+
+            AppSwitch(
+                lockApp = expenseRemindersEnabled,
+                onSetLockApp = { enabled ->
+                    if (
+                        enabled &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        expenseReminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onSetExpenseRemindersEnabled(enabled)
+                    }
+                },
+                text = "Expense reminders",
+                description = "Prompt you to record expenses at fixed three-hour intervals.",
+                icon = R.drawable.ic_notification_m
+            )
+
+            if (expenseRemindersEnabled) {
+                Spacer(Modifier.height(8.dp))
+
+                AppSwitch(
+                    lockApp = expenseRemindersPaused,
+                    onSetLockApp = onSetExpenseRemindersPaused,
+                    text = "Pause reminders",
+                    description = "Temporarily stop scheduled expense prompts.",
+                    icon = R.drawable.ic_notification_m
+                )
+
+                SettingsDefaultButton(
+                    icon = R.drawable.ic_notification_m,
+                    text = "Active hours",
+                    description = "$expenseReminderActiveFrom – $expenseReminderActiveUntil",
+                ) {
+                    val activeFrom = LocalTime.parse(expenseReminderActiveFrom)
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute ->
+                            onSetExpenseReminderHours(
+                                LocalTime.of(hour, minute),
+                                LocalTime.parse(expenseReminderActiveUntil),
+                            )
+                        },
+                        activeFrom.hour,
+                        activeFrom.minute,
+                        DateFormat.is24HourFormat(context),
+                    ).show()
+                }
+
+                SettingsDefaultButton(
+                    icon = R.drawable.ic_notification_m,
+                    text = "Active hours end",
+                    description = expenseReminderActiveUntil,
+                ) {
+                    val activeUntil = LocalTime.parse(expenseReminderActiveUntil)
+                    TimePickerDialog(
+                        context,
+                        { _, hour, minute ->
+                            onSetExpenseReminderHours(
+                                LocalTime.parse(expenseReminderActiveFrom),
+                                LocalTime.of(hour, minute),
+                            )
+                        },
+                        activeUntil.hour,
+                        activeUntil.minute,
+                        DateFormat.is24HourFormat(context),
+                    ).show()
+                }
+
+                Text(
+                    modifier = Modifier.padding(start = 32.dp, top = 8.dp),
+                    text = "Active days",
+                    style = UI.typo.nC.style(color = UI.colors.gray, fontWeight = FontWeight.Bold)
+                )
+                DayOfWeek.values().forEach { day ->
+                    AppSwitch(
+                        lockApp = day in expenseReminderActiveDays,
+                        onSetLockApp = { active -> onSetExpenseReminderDay(day, active) },
+                        text = day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        icon = R.drawable.ic_notification_m
+                    )
+                }
+
+                SettingsDefaultButton(
+                    icon = R.drawable.ic_notification_m,
+                    text = "Snooze for 3 hours",
+                    description = "Delay the next reminder without changing the fixed schedule.",
+                    onClick = onSnoozeExpenseReminders
+                )
+            }
 
             Spacer(Modifier.height(12.dp))
 

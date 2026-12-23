@@ -3,6 +3,7 @@ package com.ivy.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -16,6 +17,10 @@ import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.datastore.DailyStatementSchedulePreferences
+import com.ivy.data.datastore.ExpenseReminderPreferences
+import com.ivy.data.datastore.ExpenseReminderSettings
+import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -39,6 +44,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
 import javax.inject.Inject
 
 @Stable
@@ -57,6 +66,9 @@ class SettingsViewModel @Inject constructor(
     private val updateSettingsAct: UpdateSettingsAct,
     private val settingsWriter: WriteSettingsDao,
     private val exportCsvUseCase: ExportCsvUseCase,
+    private val dailyStatementSchedulePreferences: DailyStatementSchedulePreferences,
+    private val catchUpDailyStatements: CatchUpDailyStatementsUseCase,
+    private val expenseReminderPreferences: ExpenseReminderPreferences,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -65,6 +77,13 @@ class SettingsViewModel @Inject constructor(
     private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
     private val lockApp = mutableStateOf(false)
     private val showNotifications = mutableStateOf(true)
+    private val dailyStatementsEnabled = mutableStateOf(true)
+    private val dailyStatementGenerationTime = mutableStateOf("00:05")
+    private val expenseRemindersEnabled = mutableStateOf(false)
+    private val expenseRemindersPaused = mutableStateOf(false)
+    private val expenseReminderActiveFrom = mutableStateOf("07:00")
+    private val expenseReminderActiveUntil = mutableStateOf("22:00")
+    private val expenseReminderActiveDays = mutableStateOf(DayOfWeek.values().toSet())
     private val hideCurrentBalance = mutableStateOf(false)
     private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
@@ -83,6 +102,13 @@ class SettingsViewModel @Inject constructor(
             currentTheme = getCurrentTheme(),
             lockApp = getLockApp(),
             showNotifications = getShowNotifications(),
+            dailyStatementsEnabled = dailyStatementsEnabled.value,
+            dailyStatementGenerationTime = dailyStatementGenerationTime.value,
+            expenseRemindersEnabled = expenseRemindersEnabled.value,
+            expenseRemindersPaused = expenseRemindersPaused.value,
+            expenseReminderActiveFrom = expenseReminderActiveFrom.value,
+            expenseReminderActiveUntil = expenseReminderActiveUntil.value,
+            expenseReminderActiveDays = expenseReminderActiveDays.value,
             hideCurrentBalance = getHideCurrentBalance(),
             treatTransfersAsIncomeExpense = getTreatTransfersAsIncomeExpense(),
             startDateOfMonth = getStartDateOfMonth(),
@@ -98,6 +124,8 @@ class SettingsViewModel @Inject constructor(
         initializeCurrentTheme()
         initializeLockApp()
         initializeShowNotifications()
+        initializeDailyStatementSchedule()
+        initializeExpenseReminderSettings()
         initializeHideCurrentBalance()
         initializeHideIncome()
         initializeTransfersAsIncomeExpense()
@@ -132,6 +160,21 @@ class SettingsViewModel @Inject constructor(
         showNotifications.value = sharedPrefs.getBoolean(
             SharedPrefs.SHOW_NOTIFICATIONS, true
         )
+    }
+
+    private suspend fun initializeDailyStatementSchedule() {
+        dailyStatementsEnabled.value = dailyStatementSchedulePreferences.isEnabled()
+        dailyStatementGenerationTime.value =
+            dailyStatementSchedulePreferences.generationTime().toString()
+    }
+
+    private suspend fun initializeExpenseReminderSettings() {
+        val settings = expenseReminderPreferences.getSettings()
+        expenseRemindersEnabled.value = settings.enabled
+        expenseRemindersPaused.value = settings.paused
+        expenseReminderActiveFrom.value = settings.activeFrom.toString()
+        expenseReminderActiveUntil.value = settings.activeUntil.toString()
+        expenseReminderActiveDays.value = settings.activeDays
     }
 
     private fun initializeHideCurrentBalance() {
@@ -216,6 +259,17 @@ class SettingsViewModel @Inject constructor(
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
+            is SettingsEvent.SetDailyStatementsEnabled ->
+                setDailyStatementsEnabled(event.enabled)
+            is SettingsEvent.SetDailyStatementGenerationTime ->
+                setDailyStatementGenerationTime(event.time)
+            is SettingsEvent.SetExpenseRemindersEnabled -> setExpenseRemindersEnabled(event.enabled)
+            is SettingsEvent.SetExpenseRemindersPaused -> setExpenseRemindersPaused(event.paused)
+            is SettingsEvent.SetExpenseReminderHours ->
+                setExpenseReminderHours(event.activeFrom, event.activeUntil)
+            is SettingsEvent.SetExpenseReminderDay ->
+                setExpenseReminderDay(event.day, event.active)
+            SettingsEvent.SnoozeExpenseReminders -> snoozeExpenseReminders()
             is SettingsEvent.SetHideCurrentBalance -> setHideCurrentBalance(
                 event.hideCurrentBalance
             )
@@ -333,6 +387,114 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             sharedPrefs.putBoolean(SharedPrefs.SHOW_NOTIFICATIONS, notificationsShow)
         }
+    }
+
+    private fun setDailyStatementsEnabled(enabled: Boolean) {
+        dailyStatementsEnabled.value = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                dailyStatementSchedulePreferences.setEnabled(enabled)
+                if (enabled) {
+                    catchUpDailyStatements()
+                }
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to update daily statement schedule", exception)
+            } finally {
+                context.sendBroadcast(
+                    Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                        .setPackage(context.packageName)
+                )
+            }
+        }
+    }
+
+    private fun setDailyStatementGenerationTime(time: LocalTime) {
+        dailyStatementGenerationTime.value = time.toString()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                dailyStatementSchedulePreferences.setGenerationTime(time)
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to update daily statement generation time", exception)
+            } finally {
+                context.sendBroadcast(
+                    Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                        .setPackage(context.packageName)
+                )
+            }
+        }
+    }
+
+
+    private fun setExpenseRemindersEnabled(enabled: Boolean) {
+        expenseRemindersEnabled.value = enabled
+        persistExpenseReminderSettings()
+    }
+
+    private fun setExpenseRemindersPaused(paused: Boolean) {
+        expenseRemindersPaused.value = paused
+        persistExpenseReminderSettings()
+    }
+
+    private fun setExpenseReminderHours(activeFrom: LocalTime, activeUntil: LocalTime) {
+        if (activeFrom.isAfter(activeUntil)) {
+            Log.e("SettingsViewModel", "Expense reminder active hours cannot cross midnight")
+            return
+        }
+        expenseReminderActiveFrom.value = activeFrom.toString()
+        expenseReminderActiveUntil.value = activeUntil.toString()
+        persistExpenseReminderSettings()
+    }
+
+    private fun setExpenseReminderDay(day: DayOfWeek, active: Boolean) {
+        val updatedDays = expenseReminderActiveDays.value.toMutableSet().apply {
+            if (active) add(day) else remove(day)
+        }
+        if (updatedDays.isEmpty()) {
+            Log.e("SettingsViewModel", "At least one expense reminder weekday must remain active")
+            return
+        }
+        expenseReminderActiveDays.value = updatedDays
+        persistExpenseReminderSettings()
+    }
+
+    private fun snoozeExpenseReminders() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                expenseReminderPreferences.setSnoozedUntil(Instant.now().plus(Duration.ofHours(3)))
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to snooze expense reminders", exception)
+            } finally {
+                requestExpenseReminderReschedule()
+            }
+        }
+    }
+
+    private fun persistExpenseReminderSettings() {
+        val settings = ExpenseReminderSettings(
+            enabled = expenseRemindersEnabled.value,
+            paused = expenseRemindersPaused.value,
+            activeFrom = LocalTime.parse(expenseReminderActiveFrom.value),
+            activeUntil = LocalTime.parse(expenseReminderActiveUntil.value),
+            activeDays = expenseReminderActiveDays.value,
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val existing = expenseReminderPreferences.getSettings()
+                expenseReminderPreferences.updateSettings(
+                    settings.copy(snoozedUntil = existing.snoozedUntil)
+                )
+            } catch (exception: Exception) {
+                Log.e("SettingsViewModel", "Unable to update expense reminder settings", exception)
+            } finally {
+                requestExpenseReminderReschedule()
+            }
+        }
+    }
+
+    private fun requestExpenseReminderReschedule() {
+        context.sendBroadcast(
+            Intent(ExpenseReminderPreferences.ACTION_RESCHEDULE).setPackage(context.packageName)
+        )
     }
 
     private fun setHideCurrentBalance(hideBalance: Boolean) {

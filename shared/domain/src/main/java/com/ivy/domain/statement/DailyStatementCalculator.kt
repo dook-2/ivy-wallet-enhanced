@@ -1,0 +1,182 @@
+package com.ivy.domain.statement
+
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import javax.inject.Inject
+
+enum class StatementTransactionType { INCOME, EXPENSE, TRANSFER }
+
+data class StatementMoney(val assetCode: String, val amount: BigDecimal) {
+    init {
+        require(assetCode.isNotBlank()) { "Asset code must not be blank" }
+        require(amount >= BigDecimal.ZERO) { "Statement amount must not be negative" }
+    }
+    val normalizedAssetCode: String get() = assetCode.trim().uppercase()
+}
+
+data class StatementTransaction(
+    val id: UUID,
+    val type: StatementTransactionType,
+    val occurredAt: Instant,
+    val settled: Boolean,
+    val sourceAccountId: UUID,
+    val sourceAmount: StatementMoney,
+    val destinationAccountId: UUID? = null,
+    val destinationAmount: StatementMoney? = null,
+    val categoryId: UUID? = null,
+)
+
+data class AccountStatementBalance(
+    val opening: Map<String, BigDecimal>,
+    val movement: Map<String, BigDecimal>,
+    val closing: Map<String, BigDecimal>,
+)
+
+data class DailyStatement(
+    val date: LocalDate,
+    val zoneId: String,
+    val periodStart: Instant,
+    val periodEndExclusive: Instant,
+    val generatedAt: Instant,
+    val transactionCount: Int,
+    val income: Map<String, BigDecimal>,
+    val expenditure: Map<String, BigDecimal>,
+    val categoryExpenditure: Map<UUID?, Map<String, BigDecimal>>,
+    val accountBalances: Map<UUID, AccountStatementBalance>,
+)
+
+/**
+ * Pure calculation. Opening balances must be supplied by the caller as at the
+ * start of the period. Assets are kept separate and are never implicitly FX-converted.
+ */
+class DailyStatementCalculator @Inject constructor() {
+    /**
+     * Derives the ledger opening position from all settled transactions before
+     * the requested local-day boundary. Ivy's current account schema has no
+     * separate opening-balance field, so this follows the existing ledger model.
+     */
+    fun calculateOpeningBalances(
+        date: LocalDate,
+        zoneId: ZoneId,
+        transactions: Iterable<StatementTransaction>,
+    ): Map<UUID, Map<String, BigDecimal>> {
+        val start = date.atStartOfDay(zoneId).toInstant()
+        val balances = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
+
+        fun apply(accountId: UUID, money: StatementMoney, positive: Boolean) {
+            val asset = money.normalizedAssetCode
+            val delta = if (positive) money.amount else money.amount.negate()
+            val account = balances.getOrPut(accountId) { mutableMapOf() }
+            account[asset] = (account[asset] ?: BigDecimal.ZERO).add(delta)
+        }
+
+        transactions.forEach { transaction ->
+            if (!transaction.settled || transaction.occurredAt >= start) return@forEach
+            when (transaction.type) {
+                StatementTransactionType.INCOME ->
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, true)
+                StatementTransactionType.EXPENSE ->
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, false)
+                StatementTransactionType.TRANSFER -> {
+                    val destinationId = requireNotNull(transaction.destinationAccountId) {
+                        "Transfer ${transaction.id} has no destination account"
+                    }
+                    require(destinationId != transaction.sourceAccountId) {
+                        "Transfer ${transaction.id} cannot transfer to the same account"
+                    }
+                    val destinationAmount = requireNotNull(transaction.destinationAmount) {
+                        "Transfer ${transaction.id} has no destination amount"
+                    }
+                    apply(transaction.sourceAccountId, transaction.sourceAmount, false)
+                    apply(destinationId, destinationAmount, true)
+                }
+            }
+        }
+        return balances.mapValues { (_, values) -> values.toMap() }
+    }
+
+    fun calculate(
+        date: LocalDate,
+        zoneId: ZoneId,
+        generatedAt: Instant,
+        transactions: Iterable<StatementTransaction>,
+        openingBalances: Map<UUID, Map<String, BigDecimal>> = emptyMap(),
+    ): DailyStatement {
+        val start = date.atStartOfDay(zoneId).toInstant()
+        val endExclusive = date.plusDays(1).atStartOfDay(zoneId).toInstant()
+        val income = mutableMapOf<String, BigDecimal>()
+        val expenditure = mutableMapOf<String, BigDecimal>()
+        val categoryExpenditure = mutableMapOf<UUID?, MutableMap<String, BigDecimal>>()
+        val movements = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
+        var count = 0
+
+        fun add(target: MutableMap<String, BigDecimal>, money: StatementMoney) {
+            val asset = money.normalizedAssetCode
+            target[asset] = (target[asset] ?: BigDecimal.ZERO).add(money.amount)
+        }
+        fun move(accountId: UUID, money: StatementMoney, positive: Boolean) {
+            val asset = money.normalizedAssetCode
+            val signed = if (positive) money.amount else money.amount.negate()
+            val accountMovement = movements.getOrPut(accountId) { mutableMapOf() }
+            accountMovement[asset] = (accountMovement[asset] ?: BigDecimal.ZERO).add(signed)
+        }
+
+        transactions.forEach { transaction ->
+            if (!transaction.settled || transaction.occurredAt < start ||
+                transaction.occurredAt >= endExclusive
+            ) return@forEach
+
+            count++
+            when (transaction.type) {
+                StatementTransactionType.INCOME -> {
+                    add(income, transaction.sourceAmount)
+                    move(transaction.sourceAccountId, transaction.sourceAmount, true)
+                }
+                StatementTransactionType.EXPENSE -> {
+                    add(expenditure, transaction.sourceAmount)
+                    add(categoryExpenditure.getOrPut(transaction.categoryId) { mutableMapOf() }, transaction.sourceAmount)
+                    move(transaction.sourceAccountId, transaction.sourceAmount, false)
+                }
+                StatementTransactionType.TRANSFER -> {
+                    val destinationId = requireNotNull(transaction.destinationAccountId) {
+                        "Transfer ${transaction.id} has no destination account"
+                    }
+                    require(destinationId != transaction.sourceAccountId) {
+                        "Transfer ${transaction.id} cannot transfer to the same account"
+                    }
+                    val destinationAmount = requireNotNull(transaction.destinationAmount) {
+                        "Transfer ${transaction.id} has no destination amount"
+                    }
+                    move(transaction.sourceAccountId, transaction.sourceAmount, false)
+                    move(destinationId, destinationAmount, true)
+                }
+            }
+        }
+
+        val accountIds = openingBalances.keys + movements.keys
+        val accountResults = accountIds.associateWith { accountId ->
+            val opening = openingBalances[accountId].orEmpty().mapKeys { it.key.trim().uppercase() }
+            val movement = movements[accountId].orEmpty().toMap()
+            val closing = (opening.keys + movement.keys).associateWith { asset ->
+                (opening[asset] ?: BigDecimal.ZERO).add(movement[asset] ?: BigDecimal.ZERO)
+            }
+            AccountStatementBalance(opening, movement, closing)
+        }
+
+        return DailyStatement(
+            date = date,
+            zoneId = zoneId.id,
+            periodStart = start,
+            periodEndExclusive = endExclusive,
+            generatedAt = generatedAt,
+            transactionCount = count,
+            income = income.toMap(),
+            expenditure = expenditure.toMap(),
+            categoryExpenditure = categoryExpenditure.mapValues { it.value.toMap() },
+            accountBalances = accountResults,
+        )
+    }
+}

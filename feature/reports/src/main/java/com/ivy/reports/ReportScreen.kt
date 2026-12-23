@@ -141,6 +141,10 @@ private fun BoxWithConstraintsScope.UI(
         }
 
         item {
+            DailyStatementHistoryPanel()
+        }
+
+        item {
             Text(
                 modifier = Modifier.padding(
                     start = 32.dp

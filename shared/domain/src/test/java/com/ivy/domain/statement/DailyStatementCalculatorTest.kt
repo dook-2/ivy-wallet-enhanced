@@ -1,3 +1,5 @@
+@file:Suppress("ArgumentListWrapping", "Wrapping")
+
 package com.ivy.domain.statement
 
 import org.junit.Assert.assertEquals

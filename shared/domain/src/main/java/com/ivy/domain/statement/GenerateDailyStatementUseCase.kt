@@ -35,7 +35,7 @@ class GenerateDailyStatementUseCase @Inject constructor(
     ): DailyStatement {
         val dateKey = date.toString()
         val zoneKey = zoneId.id
-        val ledger = transactionRepository.findAll().map(Transaction::toStatementTransaction)
+        val ledger = transactionRepository.findAll().map { it.toStatementTransaction() }
         val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
         val opening = accountRepository.findAll().associate { account ->
             account.id.value to (ledgerOpening[account.id.value]

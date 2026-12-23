@@ -259,7 +259,23 @@ class ImportViewModel @Inject constructor(
         fileUri: Uri
     ): Boolean = com.ivy.legacy.utils.ioThread {
         val fileName = context.getFileName(fileUri)
-        fileName?.endsWith(suffix = ".ivybackup", ignoreCase = true) ?: false
+        if (fileName?.endsWith(suffix = ".ivybackup", ignoreCase = true) == true) {
+            return@ioThread true
+        }
+
+        // Some document providers omit or rewrite extensions. Detect the
+        // authenticated container by its fixed magic header as a fallback.
+        context.contentResolver.openInputStream(fileUri)?.use { input ->
+            val expectedMagic = "IVYBKP01".toByteArray(Charsets.US_ASCII)
+            val header = ByteArray(expectedMagic.size)
+            var bytesRead = 0
+            while (bytesRead < header.size) {
+                val count = input.read(header, bytesRead, header.size - bytesRead)
+                if (count < 0) break
+                bytesRead += count
+            }
+            bytesRead == expectedMagic.size && header.contentEquals(expectedMagic)
+        } ?: false
     }
 
     private suspend fun hasCSVExtension(

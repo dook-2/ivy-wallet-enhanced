@@ -28,6 +28,14 @@ fun zip(context: Context, zipFile: Uri, files: List<File>) {
     }
 }
 
+/** Writes a ZIP archive directly to an app-private file. */
+fun zip(zipFile: File, files: List<File>) {
+    zipFile.parentFile?.mkdirs()
+    ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { outStream ->
+        zip(outStream, files)
+    }
+}
+
 private fun zip(
     outStream: ZipOutputStream,
     files: List<File>,

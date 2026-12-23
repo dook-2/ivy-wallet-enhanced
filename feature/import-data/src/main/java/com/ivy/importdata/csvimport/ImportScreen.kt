@@ -138,7 +138,6 @@ private fun BoxWithConstraintsScope.UI(
     }
 }
 
-
 @Composable
 private fun EncryptedBackupPasswordDialog(
     error: String?,

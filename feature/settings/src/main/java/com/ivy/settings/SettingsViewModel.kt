@@ -16,6 +16,8 @@ import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.datastore.DailyStatementSchedulePreferences
+import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -57,6 +59,8 @@ class SettingsViewModel @Inject constructor(
     private val updateSettingsAct: UpdateSettingsAct,
     private val settingsWriter: WriteSettingsDao,
     private val exportCsvUseCase: ExportCsvUseCase,
+    private val dailyStatementSchedulePreferences: DailyStatementSchedulePreferences,
+    private val catchUpDailyStatements: CatchUpDailyStatementsUseCase,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -65,6 +69,8 @@ class SettingsViewModel @Inject constructor(
     private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
     private val lockApp = mutableStateOf(false)
     private val showNotifications = mutableStateOf(true)
+    private val dailyStatementsEnabled = mutableStateOf(true)
+    private val dailyStatementGenerationTime = mutableStateOf("00:05")
     private val hideCurrentBalance = mutableStateOf(false)
     private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
@@ -83,6 +89,8 @@ class SettingsViewModel @Inject constructor(
             currentTheme = getCurrentTheme(),
             lockApp = getLockApp(),
             showNotifications = getShowNotifications(),
+            dailyStatementsEnabled = dailyStatementsEnabled.value,
+            dailyStatementGenerationTime = dailyStatementGenerationTime.value,
             hideCurrentBalance = getHideCurrentBalance(),
             treatTransfersAsIncomeExpense = getTreatTransfersAsIncomeExpense(),
             startDateOfMonth = getStartDateOfMonth(),
@@ -98,6 +106,7 @@ class SettingsViewModel @Inject constructor(
         initializeCurrentTheme()
         initializeLockApp()
         initializeShowNotifications()
+        initializeDailyStatementSchedule()
         initializeHideCurrentBalance()
         initializeHideIncome()
         initializeTransfersAsIncomeExpense()
@@ -132,6 +141,12 @@ class SettingsViewModel @Inject constructor(
         showNotifications.value = sharedPrefs.getBoolean(
             SharedPrefs.SHOW_NOTIFICATIONS, true
         )
+    }
+
+    private suspend fun initializeDailyStatementSchedule() {
+        dailyStatementsEnabled.value = dailyStatementSchedulePreferences.isEnabled()
+        dailyStatementGenerationTime.value =
+            dailyStatementSchedulePreferences.generationTime().toString()
     }
 
     private fun initializeHideCurrentBalance() {
@@ -216,6 +231,10 @@ class SettingsViewModel @Inject constructor(
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
+            is SettingsEvent.SetDailyStatementsEnabled ->
+                setDailyStatementsEnabled(event.enabled)
+            is SettingsEvent.SetDailyStatementGenerationTime ->
+                setDailyStatementGenerationTime(event.time)
             is SettingsEvent.SetHideCurrentBalance -> setHideCurrentBalance(
                 event.hideCurrentBalance
             )
@@ -332,6 +351,31 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             sharedPrefs.putBoolean(SharedPrefs.SHOW_NOTIFICATIONS, notificationsShow)
+        }
+    }
+
+    private fun setDailyStatementsEnabled(enabled: Boolean) {
+        dailyStatementsEnabled.value = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            dailyStatementSchedulePreferences.setEnabled(enabled)
+            if (enabled) {
+                catchUpDailyStatements()
+            }
+            context.sendBroadcast(
+                Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                    .setPackage(context.packageName)
+            )
+        }
+    }
+
+    private fun setDailyStatementGenerationTime(time: LocalTime) {
+        dailyStatementGenerationTime.value = time.toString()
+        viewModelScope.launch(Dispatchers.IO) {
+            dailyStatementSchedulePreferences.setGenerationTime(time)
+            context.sendBroadcast(
+                Intent(DailyStatementSchedulePreferences.ACTION_RESCHEDULE)
+                    .setPackage(context.packageName)
+            )
         }
     }
 

@@ -4,8 +4,10 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import javax.inject.Inject
 
 /**
  * Calculates fixed wall-clock expense-reminder slots.
@@ -37,13 +39,15 @@ data class ExpenseReminderSchedule(
         if (date.dayOfWeek !in activeDays) return emptyList()
 
         val occurrences = mutableListOf<Instant>()
-        var localTime = activeFrom
-        while (!localTime.isAfter(activeUntil)) {
+        val end = date.atTime(activeUntil)
+        var slot = date.atTime(activeFrom)
+        while (!slot.isAfter(end)) {
             // java.time shifts nonexistent DST wall-clock times forward and
             // selects the earlier offset when a wall-clock time is ambiguous.
-            val instant = date.atTime(localTime).atZone(zoneId).toInstant()
+            val instant = slot.atZone(zoneId).toInstant()
             if (occurrences.lastOrNull() != instant) occurrences += instant
-            localTime = localTime.plus(interval)
+            // LocalDateTime deliberately prevents LocalTime wrapping at midnight.
+            slot = slot.plus(interval)
         }
         return occurrences
     }

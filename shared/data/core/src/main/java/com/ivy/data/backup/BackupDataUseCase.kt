@@ -2,8 +2,6 @@ package com.ivy.data.backup
 
 import android.content.Context
 import android.net.Uri
-import androidx.room.withTransaction
-import com.ivy.data.db.IvyRoomDatabase
 import androidx.core.net.toUri
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.unzip
@@ -76,7 +74,7 @@ class BackupDataUseCase @Inject constructor(
     private val tagAssociationReader: TagAssociationDao,
     private val tagsWriter: WriteTagDao,
     private val tagAssociationWriter: WriteTagAssociationDao,
-    private val database: IvyRoomDatabase
+    private val backupTransactionRunner: BackupTransactionRunner
 ) {
     suspend fun exportToFile(
         zipFileUri: Uri
@@ -302,7 +300,7 @@ class BackupDataUseCase @Inject constructor(
         onProgress: suspend (progressPercent: Double) -> Unit = {}
     ) {
         withContext(dispatchersProvider.io) {
-            database.withTransaction {
+            backupTransactionRunner.runInTransaction {
             transactionWriter.saveMany(completeData.transactions)
             onProgress(0.6)
 

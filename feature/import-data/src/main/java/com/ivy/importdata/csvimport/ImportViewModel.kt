@@ -9,6 +9,7 @@ import com.ivy.frp.test.TestIdlingResource
 import com.ivy.legacy.domain.deprecated.logic.csv.CSVImporter
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.EncryptedBackupDataUseCase
 import com.ivy.legacy.utils.asLiveData
 import com.ivy.base.legacy.getFileName
 import com.ivy.navigation.ImportScreen
@@ -33,7 +34,8 @@ class ImportViewModel @Inject constructor(
     private val csvNormalizer: CSVNormalizer,
     private val csvMapper: CSVMapper,
     private val csvImporter: CSVImporter,
-    private val backupDataUseCase: BackupDataUseCase
+    private val backupDataUseCase: BackupDataUseCase,
+    private val encryptedBackupDataUseCase: EncryptedBackupDataUseCase
 ) : ViewModel() {
     private val _importStep = MutableLiveData<ImportStep>()
     val importStep = _importStep.asLiveData()
@@ -47,11 +49,23 @@ class ImportViewModel @Inject constructor(
     private val _importResult = MutableLiveData<ImportResult>()
     val importResult = _importResult.asLiveData()
 
+    private val _importError = MutableLiveData<String?>()
+    val importError = _importError.asLiveData()
+
+    private var pendingEncryptedBackupUri: Uri? = null
+
     fun start(screen: ImportScreen) {
         nav.onBackPressed[screen] = {
             when (importStep.value) {
                 ImportStep.IMPORT_FROM -> false
                 ImportStep.INSTRUCTIONS -> {
+                    _importStep.value = ImportStep.IMPORT_FROM
+                    true
+                }
+
+                ImportStep.ENCRYPTED_BACKUP_PASSWORD -> {
+                    pendingEncryptedBackupUri = null
+                    _importError.value = null
                     _importStep.value = ImportStep.IMPORT_FROM
                     true
                 }
@@ -77,28 +91,69 @@ class ImportViewModel @Inject constructor(
 
         ivyContext.openFile { fileUri ->
             viewModelScope.launch {
-                TestIdlingResource.increment()
-
-                _importStep.value = ImportStep.LOADING
-
-                _importResult.value = if (hasCSVExtension(context, fileUri)) {
-                    restoreCSVFile(fileUri = fileUri, importType = importType)
-                } else {
-                    backupDataUseCase.importBackupFile(
-                        backupFileUri = fileUri
-                    ) { progressPercent ->
-                        com.ivy.legacy.utils.uiThread {
-                            _importProgressPercent.value =
-                                (progressPercent * 100).roundToInt()
-                        }
-                    }
+                if (hasEncryptedBackupExtension(context, fileUri)) {
+                    pendingEncryptedBackupUri = fileUri
+                    _importError.value = null
+                    _importStep.value = ImportStep.ENCRYPTED_BACKUP_PASSWORD
+                    return@launch
                 }
 
-                _importStep.value = ImportStep.RESULT
+                TestIdlingResource.increment()
+                _importStep.value = ImportStep.LOADING
+                try {
+                    _importResult.value = if (hasCSVExtension(context, fileUri)) {
+                        restoreCSVFile(fileUri = fileUri, importType = importType)
+                    } else {
+                        backupDataUseCase.importBackupFile(
+                            backupFileUri = fileUri
+                        ) { progressPercent ->
+                            com.ivy.legacy.utils.uiThread {
+                                _importProgressPercent.value =
+                                    (progressPercent * 100).roundToInt()
+                            }
+                        }
+                    }
+                    _importStep.value = ImportStep.RESULT
+                } finally {
+                    TestIdlingResource.decrement()
+                }
+            }
+        }
+    }
 
+    fun restoreEncryptedBackup(passphrase: String) {
+        val backupUri = pendingEncryptedBackupUri ?: return
+        viewModelScope.launch {
+            val passphraseChars = passphrase.toCharArray()
+            TestIdlingResource.increment()
+            _importError.value = null
+            _importStep.value = ImportStep.LOADING
+            try {
+                _importResult.value = encryptedBackupDataUseCase.importBackupFile(
+                    encryptedBackupUri = backupUri,
+                    passphrase = passphraseChars,
+                ) { progressPercent ->
+                    com.ivy.legacy.utils.uiThread {
+                        _importProgressPercent.value = (progressPercent * 100).roundToInt()
+                    }
+                }
+                _importStep.value = ImportStep.RESULT
+            } catch (exception: Exception) {
+                Timber.e(exception, "Encrypted backup restore failed")
+                _importError.value =
+                    "Unable to decrypt this backup. Check the passphrase and file integrity."
+                _importStep.value = ImportStep.ENCRYPTED_BACKUP_PASSWORD
+            } finally {
+                passphraseChars.fill('\\u0000')
                 TestIdlingResource.decrement()
             }
         }
+    }
+
+    fun cancelEncryptedBackupRestore() {
+        pendingEncryptedBackupUri = null
+        _importError.value = null
+        _importStep.value = ImportStep.IMPORT_FROM
     }
 
     @ExperimentalStdlibApi
@@ -194,7 +249,17 @@ class ImportViewModel @Inject constructor(
     }
 
     private fun resetState() {
+        pendingEncryptedBackupUri = null
+        _importError.value = null
         _importStep.value = ImportStep.IMPORT_FROM
+    }
+
+    private suspend fun hasEncryptedBackupExtension(
+        context: Context,
+        fileUri: Uri
+    ): Boolean = com.ivy.legacy.utils.ioThread {
+        val fileName = context.getFileName(fileUri)
+        fileName?.endsWith(suffix = ".ivybackup", ignoreCase = true) ?: false
     }
 
     private suspend fun hasCSVExtension(

@@ -44,6 +44,40 @@ class ExpenseReminderScheduleTest {
     }
 
     @Test
+    fun usesSnoozeBeforeNextRegularSlotWithoutMovingTheFixedSchedule() {
+        val schedule = ExpenseReminderSchedule()
+        val next = schedule.nextOccurrence(
+            after = Instant.parse("2026-12-23T08:00:00Z"),
+            zoneId = accra,
+            snoozedUntil = Instant.parse("2026-12-23T09:00:00Z"),
+        )
+
+        assertEquals(Instant.parse("2026-12-23T09:00:00Z"), next)
+    }
+
+    @Test
+    fun ignoresSnoozeAfterNextRegularSlotOrOutsideActiveHours() {
+        val schedule = ExpenseReminderSchedule()
+        val after = Instant.parse("2026-12-23T08:00:00Z")
+        assertEquals(
+            Instant.parse("2026-12-23T10:00:00Z"),
+            schedule.nextOccurrence(
+                after = after,
+                zoneId = accra,
+                snoozedUntil = Instant.parse("2026-12-23T11:00:00Z"),
+            ),
+        )
+        assertEquals(
+            Instant.parse("2026-12-23T10:00:00Z"),
+            schedule.nextOccurrence(
+                after = after,
+                zoneId = accra,
+                snoozedUntil = Instant.parse("2026-12-23T23:00:00Z"),
+            ),
+        )
+    }
+
+    @Test
     fun skipsInactiveWeekdays() {
         val schedule = ExpenseReminderSchedule(
             activeDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY),

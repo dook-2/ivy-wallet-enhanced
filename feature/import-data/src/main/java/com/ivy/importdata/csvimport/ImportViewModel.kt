@@ -70,10 +70,7 @@ class ImportViewModel @Inject constructor(
                     true
                 }
 
-                ImportStep.LOADING -> {
-                    // do nothing, disable back
-                    true
-                }
+                ImportStep.LOADING -> true
 
                 ImportStep.RESULT -> {
                     _importStep.value = ImportStep.IMPORT_FROM
@@ -105,13 +102,14 @@ class ImportViewModel @Inject constructor(
                         restoreCSVFile(fileUri = fileUri, importType = importType)
                     } else {
                         backupDataUseCase.importBackupFile(
-                            backupFileUri = fileUri
-                        ) { progressPercent ->
-                            com.ivy.legacy.utils.uiThread {
-                                _importProgressPercent.value =
-                                    (progressPercent * 100).roundToInt()
-                            }
-                        }
+                            backupFileUri = fileUri,
+                            onProgress = { progressPercent: Double ->
+                                com.ivy.legacy.utils.uiThread {
+                                    _importProgressPercent.value =
+                                        (progressPercent * 100).roundToInt()
+                                }
+                            },
+                        )
                     }
                     _importStep.value = ImportStep.RESULT
                 } finally {
@@ -239,9 +237,7 @@ class ImportViewModel @Inject constructor(
     ) {
         if (screen.launchedFromOnboarding) {
             val importSuccess = importResult.value?.transactionsImported?.let { it > 0 } ?: false
-            onboardingViewModel.importFinished(
-                success = importSuccess
-            )
+            onboardingViewModel.importFinished(success = importSuccess)
         }
 
         nav.back()
@@ -263,8 +259,6 @@ class ImportViewModel @Inject constructor(
             return@ioThread true
         }
 
-        // Some document providers omit or rewrite extensions. Detect the
-        // authenticated container by its fixed magic header as a fallback.
         context.contentResolver.openInputStream(fileUri)?.use { input ->
             val expectedMagic = "IVYBKP01".toByteArray(Charsets.US_ASCII)
             val header = ByteArray(expectedMagic.size)

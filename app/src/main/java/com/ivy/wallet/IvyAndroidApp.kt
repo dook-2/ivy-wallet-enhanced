@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
 import com.ivy.wallet.statement.DailyStatementAlarmScheduler
+import com.ivy.wallet.statement.DailyStatementSchedulePreferences
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,9 @@ class IvyAndroidApp : Application(), Configuration.Provider {
     @Inject
     lateinit var catchUpDailyStatements: CatchUpDailyStatementsUseCase
 
+    @Inject
+    lateinit var dailyStatementSchedulePreferences: DailyStatementSchedulePreferences
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -40,9 +44,17 @@ class IvyAndroidApp : Application(), Configuration.Provider {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                catchUpDailyStatements()
+                if (dailyStatementSchedulePreferences.isEnabled()) {
+                    catchUpDailyStatements()
+                }
+            } catch (exception: Exception) {
+                Timber.e(exception, "Daily statement catch-up failed")
             } finally {
-                dailyStatementAlarmScheduler.scheduleNext()
+                try {
+                    dailyStatementAlarmScheduler.scheduleNext()
+                } catch (exception: Exception) {
+                    Timber.e(exception, "Daily statement alarm scheduling failed")
+                }
             }
         }
 

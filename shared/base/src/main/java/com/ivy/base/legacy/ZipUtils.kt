@@ -12,14 +12,14 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-private const val MODE_WRITE = "w"
-private const val MODE_READ = "r"
-private const val MAX_ZIP_ENTRIES = 10_000
-private const val MAX_UNCOMPRESSED_BYTES = 512L * 1024L * 1024L
-private const val COPY_BUFFER_SIZE = 64 * 1024
+private const val ModeWrite = "w"
+private const val ModeRead = "r"
+private const val MaxZipEntries = 10_000
+private const val MaxUncompressedBytes = 512L * 1024L * 1024L
+private const val CopyBufferSize = 64 * 1024
 
 fun zip(context: Context, zipFile: Uri, files: List<File>) {
-    context.contentResolver.openFileDescriptor(zipFile, MODE_WRITE).use { descriptor ->
+    context.contentResolver.openFileDescriptor(zipFile, ModeWrite).use { descriptor ->
         descriptor?.fileDescriptor?.let {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(it))).use { outStream ->
                 zip(outStream, files)
@@ -64,7 +64,7 @@ private fun zip(
 }
 
 fun unzip(context: Context, zipFile: Uri, location: File) {
-    context.contentResolver.openFileDescriptor(zipFile, MODE_READ).use { descriptor ->
+    context.contentResolver.openFileDescriptor(zipFile, ModeRead).use { descriptor ->
         descriptor?.fileDescriptor?.let {
             unzip(FileInputStream(it), location)
         }
@@ -75,6 +75,7 @@ fun unzip(context: Context, zipFile: Uri, location: File) {
  * Extracts archives only beneath the requested directory. Rejects path traversal,
  * duplicate output paths, excessive entry counts and oversized expanded archives.
  */
+@Suppress("ThrowsCount")
 fun unzip(fileInputStream: FileInputStream, location: File) {
     ZipInputStream(BufferedInputStream(fileInputStream)).use { zipInputStream ->
         if (location.exists() && !location.isDirectory) {
@@ -86,14 +87,14 @@ fun unzip(fileInputStream: FileInputStream, location: File) {
 
         val root = location.canonicalFile.toPath()
         val extractedPaths = HashSet<String>()
-        val buffer = ByteArray(COPY_BUFFER_SIZE)
+        val buffer = ByteArray(CopyBufferSize)
         var entryCount = 0
         var totalBytes = 0L
 
         while (true) {
             val entry = zipInputStream.nextEntry ?: break
             entryCount++
-            if (entryCount > MAX_ZIP_ENTRIES) {
+            if (entryCount > MaxZipEntries) {
                 throw IOException("ZIP archive contains too many entries")
             }
 
@@ -134,7 +135,7 @@ fun unzip(fileInputStream: FileInputStream, location: File) {
                         val read = zipInputStream.read(buffer)
                         if (read < 0) break
                         totalBytes += read
-                        if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+                        if (totalBytes > MaxUncompressedBytes) {
                             throw IOException("ZIP archive expands beyond the permitted size")
                         }
                         out.write(buffer, 0, read)

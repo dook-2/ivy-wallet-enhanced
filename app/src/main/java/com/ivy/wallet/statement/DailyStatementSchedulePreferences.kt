@@ -2,6 +2,7 @@ package com.ivy.wallet.statement
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.ivy.data.datastore.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -15,10 +16,21 @@ class DailyStatementSchedulePreferences @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val generationMinuteKey = intPreferencesKey("daily_statement_generation_minute_of_day")
+    private val enabledKey = booleanPreferencesKey("daily_statement_generation_enabled")
+
+    suspend fun isEnabled(): Boolean =
+        context.dataStore.data.first()[enabledKey] ?: true
+
+    suspend fun setEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[enabledKey] = enabled
+        }
+    }
 
     suspend fun generationTime(): LocalTime {
-        val minuteOfDay = context.dataStore.data.first()[generationMinuteKey]
+        val storedMinute = context.dataStore.data.first()[generationMinuteKey]
             ?: DEFAULT_GENERATION_MINUTE_OF_DAY
+        val minuteOfDay = storedMinute.coerceIn(0, MINUTES_PER_DAY - 1)
         return LocalTime.of(minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR)
     }
 
@@ -31,6 +43,7 @@ class DailyStatementSchedulePreferences @Inject constructor(
 
     private companion object {
         const val MINUTES_PER_HOUR = 60
+        const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
         const val DEFAULT_GENERATION_MINUTE_OF_DAY = 5 // 00:05 local time
     }
 }

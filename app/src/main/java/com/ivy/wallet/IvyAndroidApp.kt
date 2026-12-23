@@ -4,6 +4,12 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
+import com.ivy.wallet.statement.DailyStatementAlarmScheduler
+import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import timber.log.Timber.DebugTree
@@ -17,6 +23,12 @@ class IvyAndroidApp : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var dailyStatementAlarmScheduler: DailyStatementAlarmScheduler
+
+    @Inject
+    lateinit var catchUpDailyStatements: CatchUpDailyStatementsUseCase
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -25,6 +37,14 @@ class IvyAndroidApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         appContext = this
+
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                catchUpDailyStatements()
+            } finally {
+                dailyStatementAlarmScheduler.scheduleNext()
+            }
+        }
 
         if (BuildConfig.DEBUG) {
             Timber.plant(DebugTree())

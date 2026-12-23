@@ -32,7 +32,7 @@ class EncryptedBackupDataUseCase @Inject constructor(
         try {
             // BackupDataUseCase clears cacheDir after exporting. Keep our staging
             // archive outside cacheDir so that cleanup cannot remove it prematurely.
-            backupDataUseCase.exportToFile(Uri.fromFile(plaintextZip))
+            backupDataUseCase.exportToFile(plaintextZip)
             backupCipher.encrypt(plaintextZip, encryptedFile, passphrase)
             val output = requireNotNull(context.contentResolver.openOutputStream(destinationUri)) {
                 "Unable to open the selected backup destination"

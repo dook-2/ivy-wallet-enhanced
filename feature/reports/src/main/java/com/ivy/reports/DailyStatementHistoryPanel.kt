@@ -116,7 +116,7 @@ private fun StatementDetail(
             Text("Expenditure", fontWeight = FontWeight.SemiBold)
             MoneyLines(statement.expenditure)
             Text("Account balances", fontWeight = FontWeight.SemiBold)
-            statement.accountBalances.toSortedMap(compareBy { it.toString() }).forEach { (accountId, balances) ->
+            statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
                 Text("Account $accountId", fontWeight = FontWeight.Medium)
                 balances.opening.toSortedMap().forEach { (asset, amount) ->
                     Text("Opening · $asset ${amount.toPlainString()}")

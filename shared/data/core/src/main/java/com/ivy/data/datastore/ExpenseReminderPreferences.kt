@@ -14,16 +14,16 @@ import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val DEFAULT_START_HOUR = 7
-private const val DEFAULT_START_MINUTE = 0
-private const val DEFAULT_END_HOUR = 22
-private const val DEFAULT_END_MINUTE = 0
+private const val DefaultStartHour = 7
+private const val DefaultStartMinute = 0
+private const val DefaultEndHour = 22
+private const val DefaultEndMinute = 0
 
 data class ExpenseReminderSettings(
     val enabled: Boolean = false,
     val paused: Boolean = false,
-    val activeFrom: LocalTime = LocalTime.of(DEFAULT_START_HOUR, DEFAULT_START_MINUTE),
-    val activeUntil: LocalTime = LocalTime.of(DEFAULT_END_HOUR, DEFAULT_END_MINUTE),
+    val activeFrom: LocalTime = LocalTime.of(DefaultStartHour, DefaultStartMinute),
+    val activeUntil: LocalTime = LocalTime.of(DefaultEndHour, DefaultEndMinute),
     val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     val snoozedUntil: Instant? = null,
 )
@@ -53,8 +53,8 @@ class ExpenseReminderPreferences @Inject constructor(
         return ExpenseReminderSettings(
             enabled = values[enabledKey] ?: false,
             paused = values[pausedKey] ?: false,
-            activeFrom = values[activeFromKey]?.toLocalTime() ?: LocalTime.of(DEFAULT_START_HOUR, DEFAULT_START_MINUTE),
-            activeUntil = values[activeUntilKey]?.toLocalTime() ?: LocalTime.of(DEFAULT_END_HOUR, DEFAULT_END_MINUTE),
+            activeFrom = values[activeFromKey]?.toLocalTime() ?: LocalTime.of(DefaultStartHour, DefaultStartMinute),
+            activeUntil = values[activeUntilKey]?.toLocalTime() ?: LocalTime.of(DefaultEndHour, DefaultEndMinute),
             activeDays = activeDays,
             snoozedUntil = values[snoozedUntilKey]?.let(Instant::ofEpochMilli),
         )

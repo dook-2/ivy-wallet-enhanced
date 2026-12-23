@@ -18,6 +18,10 @@ class DailyStatementAlarmScheduler @Inject constructor(
     private val preferences: DailyStatementSchedulePreferences,
 ) {
     suspend fun scheduleNext() {
+        if (!preferences.isEnabled()) {
+            cancel()
+            return
+        }
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
         val zone = ZoneId.systemDefault()
         val next = DailyStatementSchedule.nextOccurrence(

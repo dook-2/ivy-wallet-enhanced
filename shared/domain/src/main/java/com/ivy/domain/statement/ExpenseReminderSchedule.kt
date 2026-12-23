@@ -1,0 +1,60 @@
+package com.ivy.domain.statement
+
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Calculates fixed wall-clock expense-reminder slots.
+ *
+ * Slots are anchored to [activeFrom] (for example 07:00, 10:00, ... 22:00),
+ * never to the time of the previous reminder or transaction. The end time is
+ * inclusive. Overnight windows are intentionally rejected; they should be
+ * represented as two local-day windows to keep weekday semantics unambiguous.
+ */
+data class ExpenseReminderSchedule(
+    val activeFrom: LocalTime = LocalTime.of(7, 0),
+    val activeUntil: LocalTime = LocalTime.of(22, 0),
+    val interval: Duration = Duration.ofHours(3),
+    val activeDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+) {
+    init {
+        require(!activeFrom.isAfter(activeUntil)) {
+            "Expense reminder active hours must be within the same local day"
+        }
+        require(!interval.isZero && !interval.isNegative) {
+            "Expense reminder interval must be positive"
+        }
+        require(activeDays.isNotEmpty()) {
+            "At least one active weekday must be selected"
+        }
+    }
+
+    fun occurrencesForDate(date: LocalDate, zoneId: ZoneId): List<Instant> {
+        if (date.dayOfWeek !in activeDays) return emptyList()
+
+        val occurrences = mutableListOf<Instant>()
+        var localTime = activeFrom
+        while (!localTime.isAfter(activeUntil)) {
+            // java.time shifts nonexistent DST wall-clock times forward and
+            // selects the earlier offset when a wall-clock time is ambiguous.
+            val instant = date.atTime(localTime).atZone(zoneId).toInstant()
+            if (occurrences.lastOrNull() != instant) occurrences += instant
+            localTime = localTime.plus(interval)
+        }
+        return occurrences
+    }
+
+    fun nextOccurrence(after: Instant, zoneId: ZoneId): Instant {
+        val firstDate = after.atZone(zoneId).toLocalDate()
+        for (dayOffset in 0..7) {
+            val candidate = occurrencesForDate(firstDate.plusDays(dayOffset.toLong()), zoneId)
+                .firstOrNull { it.isAfter(after) }
+            if (candidate != null) return candidate
+        }
+        error("Unable to calculate the next expense reminder occurrence")
+    }
+}

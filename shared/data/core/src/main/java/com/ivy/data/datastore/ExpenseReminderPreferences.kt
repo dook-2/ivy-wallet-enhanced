@@ -91,8 +91,9 @@ class ExpenseReminderPreferences @Inject constructor(
 
     private fun LocalTime.toMinuteOfDay(): Int = hour * MINUTES_PER_HOUR + minute
 
-    private companion object {
-        const val MINUTES_PER_HOUR = 60
-        const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+    companion object {
+        const val ACTION_RESCHEDULE = "com.ivy.wallet.action.RESCHEDULE_EXPENSE_REMINDERS"
+        private const val MINUTES_PER_HOUR = 60
+        private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
     }
 }

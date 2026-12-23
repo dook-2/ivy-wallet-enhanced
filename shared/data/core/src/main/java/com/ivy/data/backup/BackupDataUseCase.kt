@@ -187,7 +187,7 @@ class BackupDataUseCase @Inject constructor(
     ): ImportResult = withContext(dispatchersProvider.io) {
         try {
             val jsonString = extractAndReadBackupZip(backupFile, onProgress) ?: ""
-            importJson(jsonString, onProgress, clearCacheDir = true)
+            importJson(jsonString, onProgress, clearCacheDir = false)
         } catch (exception: Exception) {
             Timber.e(exception, "File-based backup import error")
             if (failOnError) throw exception

@@ -28,13 +28,6 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("../debug.jks")
-            storePassword = "IVY7834!DEbug"
-            keyAlias = "debug"
-            keyPassword = "IVY7834!DEbug"
-        }
-
         create("release") {
             storeFile = file("../sign.jks")
             storePassword = System.getenv("SIGNING_STORE_PASSWORD")
@@ -67,7 +60,8 @@ android {
             isDebuggable = true
             isDefault = true
 
-            signingConfig = signingConfigs.getByName("debug")
+            // Use Android Gradle Plugin's generated debug keystore.
+            // Never commit a shared debug signing key or its credentials.
 
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "Ivy Wallet Debug")

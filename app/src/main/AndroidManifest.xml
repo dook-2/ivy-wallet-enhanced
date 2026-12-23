@@ -71,6 +71,19 @@
         </receiver>
 
         <receiver
+            android:name=".statement.ExpenseReminderAlarmReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.ivy.wallet.action.EXPENSE_REMINDER" />
+                <action android:name="com.ivy.wallet.action.RESCHEDULE_EXPENSE_REMINDERS" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="com.ivy.widget.transaction.AddTransactionWidget"
             android:exported="true">
             <intent-filter>

@@ -237,6 +237,11 @@ private fun BoxWithConstraintsScope.UI(
     ) { granted ->
         if (granted) onSetExpenseRemindersEnabled(true)
     }
+    val dailyStatementPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) onSetDailyStatementsEnabled(true)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -417,7 +422,7 @@ private fun BoxWithConstraintsScope.UI(
                             Manifest.permission.POST_NOTIFICATIONS,
                         ) != PackageManager.PERMISSION_GRANTED
                     ) {
-                        expenseReminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        dailyStatementPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         onSetDailyStatementsEnabled(enabled)
                     }

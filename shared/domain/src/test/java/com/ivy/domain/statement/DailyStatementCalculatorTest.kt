@@ -35,8 +35,10 @@ class DailyStatementCalculatorTest {
         assertEquals(BigDecimal("100.00"), result.income["GHS"])
         assertEquals(BigDecimal("25.50"), result.expenditure["GHS"])
         assertEquals(3, result.transactionCount)
-        assertEquals(BigDecimal("4.50"), result.accountBalances[accountA]?.movement?.get("GHS"))
-        assertEquals(BigDecimal("54.50"), result.accountBalances[accountA]?.closing?.get("GHS"))
+        // Account movement includes income, expenditure and the outgoing transfer:
+        // 100.00 - 25.50 - 20.00 = 54.50.
+        assertEquals(BigDecimal("54.50"), result.accountBalances[accountA]?.movement?.get("GHS"))
+        assertEquals(BigDecimal("104.50"), result.accountBalances[accountA]?.closing?.get("GHS"))
         assertEquals(BigDecimal("20.00"), result.accountBalances[accountB]?.closing?.get("GHS"))
         assertEquals(BigDecimal("25.50"), result.categoryExpenditure[foodCategory]?.get("GHS"))
     }
@@ -68,6 +70,7 @@ class DailyStatementCalculatorTest {
         assertEquals(BigDecimal("10.00"), result.income["GHS"])
         assertEquals(BigDecimal("2.00"), result.income["USD"])
     }
+
     @Test
     fun derivesOpeningBalanceFromEarlierSettledLedgerEntries() {
         val transactions = listOf(
@@ -109,12 +112,7 @@ class DailyStatementCalculatorTest {
             ),
         )
 
-        val result = calculator.calculate(
-            dstDate,
-            dstZone,
-            generatedAt,
-            dstTransactions,
-        )
+        val result = calculator.calculate(dstDate, dstZone, generatedAt, dstTransactions)
 
         assertEquals(23L * 60L * 60L, result.periodEndExclusive.epochSecond - result.periodStart.epochSecond)
         assertEquals(1, result.transactionCount)
@@ -137,5 +135,4 @@ class DailyStatementCalculatorTest {
         assertEquals(1, result.transactionCount)
         assertEquals(BigDecimal("0.00"), result.income["GHS"])
     }
-
 }

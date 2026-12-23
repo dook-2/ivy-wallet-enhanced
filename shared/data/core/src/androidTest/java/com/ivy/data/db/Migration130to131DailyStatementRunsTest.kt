@@ -35,14 +35,17 @@ class Migration130to131DailyStatementRunsTest {
             "PRAGMA table_info(daily_statement_runs)"
         ).use { cursor ->
             val columns = mutableListOf<String>()
+            val primaryKeyPositions = mutableListOf<Int>()
             while (cursor.moveToNext()) {
                 columns += cursor.getString(cursor.getColumnIndexOrThrow("name"))
+                primaryKeyPositions += cursor.getInt(cursor.getColumnIndexOrThrow("pk"))
             }
             columns shouldBe listOf(
                 "statementDate",
                 "zoneId",
                 "generatedAtEpochMillis"
             )
+            primaryKeyPositions shouldBe listOf(1, 2, 0)
         }
         migrated.query("SELECT COUNT(*) FROM daily_statement_runs").use { cursor ->
             cursor.moveToFirst() shouldBe true

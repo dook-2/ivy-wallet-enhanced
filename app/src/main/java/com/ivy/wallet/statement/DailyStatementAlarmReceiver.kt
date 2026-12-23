@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import timber.log.Timber
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -47,12 +48,15 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED -> Unit
                 }
-            } catch (_: Exception) {
+            } catch (exception: Exception) {
                 // A failed generation is not recorded by the use case; the next
                 // app launch or scheduled run can safely retry it.
+                Timber.e(exception, "Daily statement alarm handling failed")
             } finally {
                 try {
                     scheduler.scheduleNext()
+                } catch (exception: Exception) {
+                    Timber.e(exception, "Unable to reschedule daily statement alarm")
                 } finally {
                     pendingResult.finish()
                 }

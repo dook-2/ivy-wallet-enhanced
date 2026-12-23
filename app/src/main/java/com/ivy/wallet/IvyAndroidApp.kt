@@ -71,9 +71,13 @@ class IvyAndroidApp : Application(), Configuration.Provider {
             } finally {
                 try {
                     dailyStatementAlarmScheduler.scheduleNext()
-                    expenseReminderAlarmScheduler.scheduleNext()
                 } catch (exception: Exception) {
                     Timber.e(exception, "Daily statement alarm scheduling failed")
+                }
+                try {
+                    expenseReminderAlarmScheduler.scheduleNext()
+                } catch (exception: Exception) {
+                    Timber.e(exception, "Expense reminder alarm scheduling failed")
                 }
             }
         }

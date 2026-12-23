@@ -12,7 +12,7 @@ enum class StatementTransactionType { INCOME, EXPENSE, TRANSFER }
 data class StatementMoney(val assetCode: String, val amount: BigDecimal) {
     init {
         require(assetCode.isNotBlank()) { "Asset code must not be blank" }
-        require(amount > BigDecimal.ZERO) { "Statement amount must be positive" }
+        require(amount >= BigDecimal.ZERO) { "Statement amount must not be negative" }
     }
     val normalizedAssetCode: String get() = assetCode.trim().uppercase()
 }

@@ -470,17 +470,16 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun persistExpenseReminderSettings() {
+        val settings = ExpenseReminderSettings(
+            enabled = expenseRemindersEnabled.value,
+            paused = expenseRemindersPaused.value,
+            activeFrom = LocalTime.parse(expenseReminderActiveFrom.value),
+            activeUntil = LocalTime.parse(expenseReminderActiveUntil.value),
+            activeDays = expenseReminderActiveDays.value,
+        )
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                expenseReminderPreferences.updateSettings(
-                    ExpenseReminderSettings(
-                        enabled = expenseRemindersEnabled.value,
-                        paused = expenseRemindersPaused.value,
-                        activeFrom = LocalTime.parse(expenseReminderActiveFrom.value),
-                        activeUntil = LocalTime.parse(expenseReminderActiveUntil.value),
-                        activeDays = expenseReminderActiveDays.value,
-                    )
-                )
+                expenseReminderPreferences.updateSettings(settings)
             } catch (exception: Exception) {
                 Log.e("SettingsViewModel", "Unable to update expense reminder settings", exception)
             } finally {

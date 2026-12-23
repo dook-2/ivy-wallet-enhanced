@@ -24,20 +24,25 @@ class CatchUpDailyStatementsUseCase @Inject constructor(
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): List<DailyStatement> {
         val yesterday = now.atZone(zoneId).toLocalDate().minusDays(1)
-        val lastGeneratedDate = statementRunDao.findAll()
+        val generatedDates = statementRunDao.findAll()
             .asSequence()
             .filter { it.zoneId == zoneId.id }
             .map { LocalDate.parse(it.statementDate) }
-            .maxOrNull()
+            .toSet()
 
         val generatedStatements = mutableListOf<DailyStatement>()
-        var date = lastGeneratedDate?.plusDays(1) ?: yesterday
+        // On a fresh install, start with yesterday. Otherwise scan from the
+        // earliest existing marker so an out-of-order manual generation cannot
+        // hide missing dates between existing statement runs.
+        var date = generatedDates.minOrNull() ?: yesterday
         while (!date.isAfter(yesterday)) {
-            generatedStatements += generateDailyStatement(
-                date = date,
-                zoneId = zoneId,
-                generatedAt = now,
-            )
+            if (date !in generatedDates) {
+                generatedStatements += generateDailyStatement(
+                    date = date,
+                    zoneId = zoneId,
+                    generatedAt = now,
+                )
+            }
             date = date.plusDays(1)
         }
         return generatedStatements

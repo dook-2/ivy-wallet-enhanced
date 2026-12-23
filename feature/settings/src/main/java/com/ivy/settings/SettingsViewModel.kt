@@ -16,7 +16,7 @@ import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
-import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.EncryptedBackupDataUseCase
 import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.data.datastore.ExpenseReminderPreferences
 import com.ivy.data.datastore.ExpenseReminderSettings
@@ -58,7 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val ivyContext: IvyWalletCtx,
     private val logoutLogic: LogoutLogic,
     private val sharedPrefs: SharedPrefs,
-    private val backupDataUseCase: BackupDataUseCase,
+    private val encryptedBackupDataUseCase: EncryptedBackupDataUseCase,
     private val startDayOfMonthAct: StartDayOfMonthAct,
     private val updateStartDayOfMonthAct: UpdateStartDayOfMonthAct,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
@@ -255,7 +255,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetCurrency -> setCurrency(event.newCurrency)
             is SettingsEvent.SetName -> setName(event.newName)
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
-            is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
+            is SettingsEvent.BackupData -> exportEncryptedBackup(event.rootScreen, event.passphrase)
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
@@ -339,24 +339,31 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToZip(rootScreen: RootScreen) {
+    private fun exportEncryptedBackup(rootScreen: RootScreen, passphrase: String) {
         ivyContext.createNewFile(
             "IvyWalletBackup_${
                 timeNowUTC().getISOFormattedDateTime()
-            }.zip"
+            }.ivybackup"
         ) { fileUri ->
             viewModelScope.launch(Dispatchers.IO) {
+                val passphraseChars = passphrase.toCharArray()
                 progressState.value = true
-                backupDataUseCase.exportToFile(zipFileUri = fileUri)
-                progressState.value = false
-
-                sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
-                ivyContext.dataBackupCompleted = true
-
-                uiThread {
-                    rootScreen.shareZipFile(
-                        fileUri = fileUri
+                try {
+                    encryptedBackupDataUseCase.exportToFile(
+                        destinationUri = fileUri,
+                        passphrase = passphraseChars,
                     )
+                    sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
+                    ivyContext.dataBackupCompleted = true
+
+                    uiThread {
+                        rootScreen.shareZipFile(fileUri = fileUri)
+                    }
+                } catch (exception: Exception) {
+                    Log.e("SettingsViewModel", "Encrypted backup export failed", exception)
+                } finally {
+                    passphraseChars.fill('\u0000')
+                    progressState.value = false
                 }
             }
         }

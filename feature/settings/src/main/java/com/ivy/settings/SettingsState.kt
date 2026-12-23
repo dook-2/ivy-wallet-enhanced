@@ -8,6 +8,8 @@ data class SettingsState(
     val currentTheme: Theme,
     val lockApp: Boolean,
     val showNotifications: Boolean,
+    val dailyStatementsEnabled: Boolean,
+    val dailyStatementGenerationTime: String,
     val hideCurrentBalance: Boolean,
     val hideIncome: Boolean,
     val treatTransfersAsIncomeExpense: Boolean,

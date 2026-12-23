@@ -51,6 +51,13 @@ data class ExpenseReminderSchedule(
         return occurrences
     }
 
+    fun isWithinActiveHours(instant: Instant, zoneId: ZoneId): Boolean {
+        val local = instant.atZone(zoneId)
+        return local.dayOfWeek in activeDays &&
+            !local.toLocalTime().isBefore(activeFrom) &&
+            !local.toLocalTime().isAfter(activeUntil)
+    }
+
     fun nextOccurrence(after: Instant, zoneId: ZoneId): Instant {
         val firstDate = after.atZone(zoneId).toLocalDate()
         for (dayOffset in 0..7) {

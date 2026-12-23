@@ -17,9 +17,9 @@ import java.time.ZoneId
  * represented as two local-day windows to keep weekday semantics unambiguous.
  */
 data class ExpenseReminderSchedule(
-    val activeFrom: LocalTime = LocalTime.of(7, 0),
-    val activeUntil: LocalTime = LocalTime.of(22, 0),
-    val interval: Duration = Duration.ofHours(3),
+    val activeFrom: LocalTime = LocalTime.of(DEFAULT_START_HOUR, DEFAULT_START_MINUTE),
+    val activeUntil: LocalTime = LocalTime.of(DEFAULT_END_HOUR, DEFAULT_END_MINUTE),
+    val interval: Duration = Duration.ofHours(DEFAULT_INTERVAL_HOURS),
     val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
 ) {
     init {
@@ -65,7 +65,7 @@ data class ExpenseReminderSchedule(
     ): Instant {
         val firstDate = after.atZone(zoneId).toLocalDate()
         var regularOccurrence: Instant? = null
-        for (dayOffset in 0..7) {
+        for (dayOffset in 0..MAX_LOOKAHEAD_DAYS) {
             val candidate = occurrencesForDate(firstDate.plusDays(dayOffset.toLong()), zoneId)
                 .firstOrNull { it.isAfter(after) }
             if (candidate != null) {
@@ -80,5 +80,14 @@ data class ExpenseReminderSchedule(
             it.isAfter(after) && isWithinActiveHours(it, zoneId) && it.isBefore(regular)
         }
         return snooze ?: regular
+    }
+
+    companion object {
+        const val DEFAULT_START_HOUR = 7
+        const val DEFAULT_START_MINUTE = 0
+        const val DEFAULT_END_HOUR = 22
+        const val DEFAULT_END_MINUTE = 0
+        const val DEFAULT_INTERVAL_HOURS = 3
+        private const val MAX_LOOKAHEAD_DAYS = 7
     }
 }

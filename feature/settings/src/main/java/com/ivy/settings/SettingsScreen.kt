@@ -499,7 +499,9 @@ private fun BoxWithConstraintsScope.UI(
                     if (
                         enabled &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        context.checkSelfPermission(
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
                     ) {
                         dailyStatementPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {

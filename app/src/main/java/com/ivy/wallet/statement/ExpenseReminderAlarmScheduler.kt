@@ -34,11 +34,11 @@ class ExpenseReminderAlarmScheduler @Inject constructor(
             interval = Duration.ofHours(3),
             activeDays = settings.activeDays,
         )
-        val nextRegular = schedule.nextOccurrence(now, zone)
-        val nextSnooze = settings.snoozedUntil?.takeIf {
-            it.isAfter(now) && schedule.isWithinActiveHours(it, zone)
-        }
-        val next = nextSnooze?.takeIf { it.isBefore(nextRegular) } ?: nextRegular
+        val next = schedule.nextOccurrence(
+            after = now,
+            zoneId = zone,
+            snoozedUntil = settings.snoozedUntil,
+        )
 
         val alarmManager = context.getSystemService<AlarmManager>() ?: return
         alarmManager.setAndAllowWhileIdle(

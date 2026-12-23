@@ -432,7 +432,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-
     private fun setExpenseRemindersEnabled(enabled: Boolean) {
         expenseRemindersEnabled.value = enabled
         persistExpenseReminderSettings()

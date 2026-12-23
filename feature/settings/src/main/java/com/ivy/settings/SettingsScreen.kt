@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,8 +126,8 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetName = {
             viewModel.onEvent(SettingsEvent.SetName(it))
         },
-        onBackupData = {
-            viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+        onBackupData = { passphrase ->
+            viewModel.onEvent(SettingsEvent.BackupData(rootScreen, passphrase))
         },
         onExportToCSV = {
             viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
@@ -204,7 +208,7 @@ private fun BoxWithConstraintsScope.UI(
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
     onSetName: (String) -> Unit = {},
-    onBackupData: () -> Unit = {},
+    onBackupData: (String) -> Unit = {},
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
@@ -229,6 +233,10 @@ private fun BoxWithConstraintsScope.UI(
     var deleteCloudDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
+    var backupPassphraseDialogVisible by remember { mutableStateOf(false) }
+    var backupPassphrase by remember { mutableStateOf("") }
+    var backupPassphraseConfirmation by remember { mutableStateOf("") }
+    var backupPassphraseError by remember { mutableStateOf<String?>(null) }
     val nav = navigation()
     val context = LocalContext.current
     val expenseReminderPermissionLauncher = rememberLauncherForActivityResult(
@@ -240,6 +248,80 @@ private fun BoxWithConstraintsScope.UI(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) onSetDailyStatementsEnabled(true)
+    }
+
+    if (backupPassphraseDialogVisible) {
+        AlertDialog(
+            onDismissRequest = {
+                backupPassphraseDialogVisible = false
+                backupPassphrase = ""
+                backupPassphraseConfirmation = ""
+                backupPassphraseError = null
+            },
+            title = { Text("Encrypt backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Choose a passphrase of at least 12 characters. You will need this exact " +
+                            "passphrase to restore the backup; it cannot be recovered."
+                    )
+                    OutlinedTextField(
+                        value = backupPassphrase,
+                        onValueChange = {
+                            backupPassphrase = it
+                            backupPassphraseError = null
+                        },
+                        label = { Text("Backup passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
+                    OutlinedTextField(
+                        value = backupPassphraseConfirmation,
+                        onValueChange = {
+                            backupPassphraseConfirmation = it
+                            backupPassphraseError = null
+                        },
+                        label = { Text("Confirm passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
+                    backupPassphraseError?.let { Text(it, color = Red) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when {
+                            backupPassphrase.length < 12 ->
+                                backupPassphraseError = "Use at least 12 characters."
+                            backupPassphrase != backupPassphraseConfirmation ->
+                                backupPassphraseError = "The passphrases do not match."
+                            else -> {
+                                onBackupData(backupPassphrase)
+                                backupPassphrase = ""
+                                backupPassphraseConfirmation = ""
+                                backupPassphraseError = null
+                                backupPassphraseDialogVisible = false
+                            }
+                        }
+                    },
+                ) {
+                    Text("Create backup")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        backupPassphraseDialogVisible = false
+                        backupPassphrase = ""
+                        backupPassphraseConfirmation = ""
+                        backupPassphraseError = null
+                    },
+                ) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 
     LazyColumn(
@@ -318,7 +400,7 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.backup_data),
                 iconPadding = 8.dp
             ) {
-                onBackupData()
+                backupPassphraseDialogVisible = true
             }
 
             Spacer(Modifier.height(12.dp))

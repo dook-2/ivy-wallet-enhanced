@@ -479,7 +479,10 @@ class SettingsViewModel @Inject constructor(
         )
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                expenseReminderPreferences.updateSettings(settings)
+                val existing = expenseReminderPreferences.getSettings()
+                expenseReminderPreferences.updateSettings(
+                    settings.copy(snoozedUntil = existing.snoozedUntil)
+                )
             } catch (exception: Exception) {
                 Log.e("SettingsViewModel", "Unable to update expense reminder settings", exception)
             } finally {

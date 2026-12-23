@@ -11,12 +11,12 @@ class DailyStatementScheduleTest {
     @Test
     fun schedulesTodayWhenConfiguredTimeIsStillAhead() {
         val result = DailyStatementSchedule.nextOccurrence(
-            after = Instant.parse("2026-12-23T23:00:00Z"),
+            after = Instant.parse("2026-12-23T00:00:00Z"),
             zoneId = ZoneId.of("Africa/Accra"),
             localTime = LocalTime.of(0, 5),
         )
 
-        assertEquals(Instant.parse("2026-12-24T00:05:00Z"), result)
+        assertEquals(Instant.parse("2026-12-23T00:05:00Z"), result)
     }
 
     @Test

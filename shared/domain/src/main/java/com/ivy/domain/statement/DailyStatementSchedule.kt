@@ -26,4 +26,22 @@ object DailyStatementSchedule {
             localDate.plusDays(1).atTime(localTime).atZone(zoneId).toInstant()
         }
     }
+    /**
+     * Returns missing local dates through [through]. With no existing markers,
+     * only [through] is generated, avoiding fabricated pre-install history.
+     * Once a first marker exists, gaps after it are backfilled even if a later
+     * date was generated manually or out of order.
+     */
+    fun missingDatesThrough(
+        through: LocalDate,
+        generatedDates: Set<LocalDate>,
+    ): List<LocalDate> {
+        val firstDate = generatedDates.minOrNull() ?: through
+        if (firstDate.isAfter(through)) return emptyList()
+
+        return generateSequence(firstDate) { it.plusDays(1) }
+            .takeWhile { !it.isAfter(through) }
+            .filterNot { it in generatedDates }
+            .toList()
+    }
 }

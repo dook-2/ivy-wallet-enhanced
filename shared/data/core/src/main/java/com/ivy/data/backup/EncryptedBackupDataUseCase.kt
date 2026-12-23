@@ -65,7 +65,7 @@ class EncryptedBackupDataUseCase @Inject constructor(
             // the plaintext archive. A wrong passphrase or tampered file is never imported.
             backupCipher.decrypt(encryptedFile, plaintextZip, passphrase)
             backupDataUseCase.importBackupFile(
-                backupFileUri = Uri.fromFile(plaintextZip),
+                backupFile = plaintextZip,
                 onProgress = onProgress,
                 failOnError = true,
             )

@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.ivy.data.datastore.ExpenseReminderPreferences
+import com.ivy.domain.statement.ExpenseReminderSchedule
+import java.time.Duration
+import java.time.ZoneId
 import com.ivy.wallet.android.notification.IvyNotificationChannel
 import com.ivy.wallet.android.notification.NotificationService
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,7 +36,17 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                         val settings = preferences.getSettings()
                         if (!settings.enabled || settings.paused) return@launch
 
-                        val snoozeDue = settings.snoozedUntil?.let { !it.isAfter(Instant.now()) } == true
+                        val zone = ZoneId.systemDefault()
+                        val now = Instant.now()
+                        val schedule = ExpenseReminderSchedule(
+                            activeFrom = settings.activeFrom,
+                            activeUntil = settings.activeUntil,
+                            interval = Duration.ofHours(3),
+                            activeDays = settings.activeDays,
+                        )
+                        if (!schedule.isWithinActiveHours(now, zone)) return@launch
+
+                        val snoozeDue = settings.snoozedUntil?.let { !it.isAfter(now) } == true
                         if (snoozeDue) preferences.setSnoozedUntil(null)
                         showReminder(context)
                     }

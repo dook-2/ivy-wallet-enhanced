@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
 import com.ivy.data.datastore.DailyStatementSchedulePreferences
+import com.ivy.wallet.statement.ExpenseReminderAlarmScheduler
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import com.ivy.wallet.statement.DailyStatementAlarmScheduler
 import com.ivy.wallet.statement.DailyStatementNotificationPublisher
@@ -39,6 +40,9 @@ class IvyAndroidApp : Application(), Configuration.Provider {
     @Inject
     lateinit var dailyStatementNotificationPublisher: DailyStatementNotificationPublisher
 
+    @Inject
+    lateinit var expenseReminderAlarmScheduler: ExpenseReminderAlarmScheduler
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -67,6 +71,7 @@ class IvyAndroidApp : Application(), Configuration.Provider {
             } finally {
                 try {
                     dailyStatementAlarmScheduler.scheduleNext()
+                    expenseReminderAlarmScheduler.scheduleNext()
                 } catch (exception: Exception) {
                     Timber.e(exception, "Daily statement alarm scheduling failed")
                 }

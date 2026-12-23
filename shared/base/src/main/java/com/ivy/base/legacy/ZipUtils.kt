@@ -7,12 +7,16 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 private const val MODE_WRITE = "w"
 private const val MODE_READ = "r"
+private const val MAX_ZIP_ENTRIES = 10_000
+private const val MAX_UNCOMPRESSED_BYTES = 512L * 1024L * 1024L
+private const val COPY_BUFFER_SIZE = 64 * 1024
 
 fun zip(context: Context, zipFile: Uri, files: List<File>) {
     context.contentResolver.openFileDescriptor(zipFile, MODE_WRITE).use { descriptor ->
@@ -59,39 +63,63 @@ fun unzip(context: Context, zipFile: Uri, location: File) {
     }
 }
 
+/**
+ * Extracts archives only beneath the requested directory. Rejects path traversal,
+ * duplicate output paths, excessive entry counts and oversized expanded archives.
+ */
 fun unzip(fileInputStream: FileInputStream, location: File) {
     ZipInputStream(BufferedInputStream(fileInputStream)).use { zipInputStream ->
         if (location.exists() && !location.isDirectory) {
             throw IllegalStateException("Location file must be directory or not exist")
         }
-
-        if (!location.isDirectory) location.mkdirs()
-
-        val locationPath = location.absolutePath.let {
-            if (!it.endsWith(File.separator)) {
-                "$it${File.separator}"
-            } else {
-                it
-            }
+        if (!location.isDirectory && !location.mkdirs()) {
+            throw IOException("Unable to create extraction directory")
         }
 
-        var zipEntry: ZipEntry?
-        var unzipFile: File
-        var unzipParentDir: File?
+        val root = location.canonicalFile.toPath()
+        val extractedPaths = HashSet<String>()
+        val buffer = ByteArray(COPY_BUFFER_SIZE)
+        var entryCount = 0
+        var totalBytes = 0L
 
-        while (zipInputStream.nextEntry.also { zipEntry = it } != null) {
-            unzipFile = File(locationPath + zipEntry!!.name)
-            if (zipEntry!!.isDirectory) {
-                if (!unzipFile.isDirectory) unzipFile.mkdirs()
-            } else {
-                unzipParentDir = unzipFile.parentFile
-                if (unzipParentDir != null && !unzipParentDir.isDirectory) {
-                    unzipParentDir.mkdirs()
+        while (true) {
+            val entry = zipInputStream.nextEntry ?: break
+            entryCount++
+            if (entryCount > MAX_ZIP_ENTRIES) {
+                throw IOException("ZIP archive contains too many entries")
+            }
+
+            val output = File(location, entry.name).canonicalFile
+            val outputPath = output.toPath()
+            if (!outputPath.startsWith(root) || outputPath == root) {
+                throw IOException("ZIP entry attempts to write outside extraction directory")
+            }
+            if (!extractedPaths.add(outputPath.toString())) {
+                throw IOException("ZIP archive contains duplicate output paths")
+            }
+
+            if (entry.isDirectory) {
+                if (!output.isDirectory && !output.mkdirs()) {
+                    throw IOException("Unable to create extracted directory")
                 }
-                BufferedOutputStream(FileOutputStream(unzipFile)).use { outStream ->
-                    zipInputStream.copyTo(outStream)
+            } else {
+                val parent = output.parentFile
+                if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
+                    throw IOException("Unable to create extracted parent directory")
+                }
+                BufferedOutputStream(FileOutputStream(output)).use { out ->
+                    while (true) {
+                        val read = zipInputStream.read(buffer)
+                        if (read < 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+                            throw IOException("ZIP archive expands beyond the permitted size")
+                        }
+                        out.write(buffer, 0, read)
+                    }
                 }
             }
+            zipInputStream.closeEntry()
         }
     }
 }

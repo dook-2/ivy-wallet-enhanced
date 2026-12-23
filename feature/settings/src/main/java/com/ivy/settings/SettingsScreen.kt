@@ -408,7 +408,20 @@ private fun BoxWithConstraintsScope.UI(
 
             AppSwitch(
                 lockApp = dailyStatementsEnabled,
-                onSetLockApp = onSetDailyStatementsEnabled,
+                onSetLockApp = { enabled ->
+                    if (
+                        enabled &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        expenseReminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onSetDailyStatementsEnabled(enabled)
+                    }
+                },
                 text = "Generate daily statements",
                 description = "Automatically prepare the previous day's statement.",
                 icon = R.drawable.ic_notification_m

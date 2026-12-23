@@ -63,6 +63,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.ivy.wallet.action.GENERATE_DAILY_STATEMENT" />
+                <action android:name="com.ivy.wallet.action.RESCHEDULE_DAILY_STATEMENT" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

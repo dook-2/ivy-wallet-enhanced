@@ -1,16 +1,11 @@
 package com.ivy.wallet.statement
 
-import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
 import com.ivy.domain.statement.GenerateDailyStatementUseCase
-import com.ivy.wallet.android.notification.IvyNotificationChannel
-import com.ivy.wallet.android.notification.NotificationService
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +22,7 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: DailyStatementAlarmScheduler
     @Inject lateinit var generateDailyStatement: GenerateDailyStatementUseCase
     @Inject lateinit var catchUpDailyStatements: CatchUpDailyStatementsUseCase
-    @Inject lateinit var notificationService: NotificationService
+    @Inject lateinit var notificationPublisher: DailyStatementNotificationPublisher
     @Inject lateinit var schedulePreferences: DailyStatementSchedulePreferences
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -45,26 +40,7 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
                             zoneId = zone,
                             generatedAt = Instant.now(),
                         )
-                        val expenditure = statement.expenditure.entries.joinToString { (asset, amount) ->
-                            "$asset ${amount.toPlainString()}"
-                        }.ifBlank { "No recorded expenditure" }
-                        val closingBalances = statement.accountBalances.values
-                            .flatMap { it.closing.entries }
-                            .groupBy({ it.key }, { it.value })
-                            .mapValues { (_, amounts) ->
-                                amounts.fold(java.math.BigDecimal.ZERO) { total, amount ->
-                                    total.add(amount)
-                                }
-                            }
-                            .entries
-                            .joinToString { (asset, amount) -> "$asset ${amount.toPlainString()}" }
-                        showStatementNotification(
-                            context,
-                            statement.date.toString(),
-                            expenditure,
-                            closingBalances,
-                            statement.transactionCount,
-                        )
+                        notificationPublisher.publish(statement)
                     }
                     DailyStatementSchedulePreferences.ACTION_RESCHEDULE,
                     Intent.ACTION_BOOT_COMPLETED,
@@ -82,34 +58,5 @@ class DailyStatementAlarmReceiver : BroadcastReceiver() {
                 }
             }
         }
-    }
-
-    private fun showStatementNotification(
-        context: Context,
-        statementDate: String,
-        expenditure: String,
-        closingBalances: String,
-        transactionCount: Int,
-    ) {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) return
-
-        val expenditureText = expenditure.ifBlank { "No recorded expenditure" }
-        val notification = notificationService.defaultIvyNotification(
-            channel = IvyNotificationChannel.DAILY_STATEMENT,
-        )
-            .setContentTitle("Daily statement · $statementDate")
-            .setContentText(
-                "Spent: $expenditureText · Closing: ${closingBalances.ifBlank { "—" }} · " +
-                    "$transactionCount transactions"
-            )
-        notificationService.showNotification(notification, NOTIFICATION_ID)
-    }
-
-    private companion object {
-        const val NOTIFICATION_ID = 73105
     }
 }

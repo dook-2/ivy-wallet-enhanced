@@ -26,6 +26,20 @@ class ZipUtilsTest {
     }
 
     @Test
+    fun writesAndReadsPrivateFileArchive() {
+        withTempDirectory { root ->
+            val source = File(root, "data.json").apply { writeText("{\"valid\":true}") }
+            val archive = File(root, "backup.zip")
+            val destination = File(root, "restored")
+
+            zip(archive, listOf(source))
+            unzip(FileInputStream(archive), destination)
+
+            assertEquals(source.readText(), File(destination, source.name).readText())
+        }
+    }
+
+    @Test
     fun rejectsParentDirectoryTraversal() {
         withTempDirectory { root ->
             val archive = File(root, "traversal.zip")

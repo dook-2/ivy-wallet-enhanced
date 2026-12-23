@@ -83,7 +83,7 @@ class SettingsViewModel @Inject constructor(
     private val expenseRemindersPaused = mutableStateOf(false)
     private val expenseReminderActiveFrom = mutableStateOf("07:00")
     private val expenseReminderActiveUntil = mutableStateOf("22:00")
-    private val expenseReminderActiveDays = mutableStateOf(DayOfWeek.entries.toSet())
+    private val expenseReminderActiveDays = mutableStateOf(DayOfWeek.values().toSet())
     private val hideCurrentBalance = mutableStateOf(false)
     private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)

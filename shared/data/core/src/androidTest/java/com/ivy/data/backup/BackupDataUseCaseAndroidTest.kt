@@ -112,7 +112,7 @@ class BackupDataUseCaseAndroidTest {
             )
             result.shouldBeSuccessful()
         } finally {
-            passphrase.fill('\\u0000')
+            passphrase.fill('\u0000')
             sourceZip.delete()
             encryptedFile.delete()
             restoredZip.delete()

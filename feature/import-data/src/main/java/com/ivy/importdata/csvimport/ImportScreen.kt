@@ -1,3 +1,14 @@
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 package com.ivy.importdata.csvimport
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,6 +38,7 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
     val importType by viewModel.importType.observeAsState()
     val importProgressPercent by viewModel.importProgressPercent.observeAsState(0)
     val importResult by viewModel.importResult.observeAsState()
+    val importError by viewModel.importError.observeAsState()
 
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
@@ -41,7 +53,10 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
         importType = importType,
         importProgressPercent = importProgressPercent,
         importResult = importResult,
+        importError = importError,
 
+        onSubmitEncryptedBackupPassword = viewModel::restoreEncryptedBackup,
+        onCancelEncryptedBackupRestore = viewModel::cancelEncryptedBackupRestore,
         onChooseImportType = viewModel::setImportType,
         onUploadCSVFile = { viewModel.uploadFile(context) },
         onSkip = {
@@ -68,7 +83,10 @@ private fun BoxWithConstraintsScope.UI(
     importType: ImportType?,
     importProgressPercent: Int,
     importResult: ImportResult?,
+    importError: String? = null,
 
+    onSubmitEncryptedBackupPassword: (String) -> Unit = {},
+    onCancelEncryptedBackupRestore: () -> Unit = {},
     onChooseImportType: (ImportType) -> Unit = {},
     onUploadCSVFile: () -> Unit = {},
     onSkip: () -> Unit = {},
@@ -93,6 +111,14 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
 
+        ImportStep.ENCRYPTED_BACKUP_PASSWORD -> {
+            EncryptedBackupPasswordDialog(
+                error = importError,
+                onSubmit = onSubmitEncryptedBackupPassword,
+                onCancel = onCancelEncryptedBackupRestore,
+            )
+        }
+
         ImportStep.LOADING -> {
             ImportProcessing(
                 progressPercent = importProgressPercent
@@ -108,6 +134,55 @@ private fun BoxWithConstraintsScope.UI(
             }
         }
     }
+}
+
+
+@Composable
+private fun EncryptedBackupPasswordDialog(
+    error: String?,
+    onSubmit: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var passphrase by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { androidx.compose.material3.Text("Restore encrypted backup") },
+        text = {
+            Column(
+                modifier = Modifier.padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.material3.Text(
+                    "Enter the passphrase used when this backup was created."
+                )
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { androidx.compose.material3.Text("Backup passphrase") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                error?.let { androidx.compose.material3.Text(it) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = passphrase.isNotEmpty(),
+                onClick = {
+                    onSubmit(passphrase)
+                    passphrase = ""
+                },
+            ) {
+                androidx.compose.material3.Text("Restore")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                androidx.compose.material3.Text("Cancel")
+            }
+        },
+    )
 }
 
 @ExperimentalFoundationApi

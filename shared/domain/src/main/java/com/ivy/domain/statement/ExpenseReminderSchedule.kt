@@ -87,7 +87,7 @@ data class ExpenseReminderSchedule(
         const val DEFAULT_START_MINUTE = 0
         const val DEFAULT_END_HOUR = 22
         const val DEFAULT_END_MINUTE = 0
-        const val DEFAULT_INTERVAL_HOURS = 3
+        const val DEFAULT_INTERVAL_HOURS = 3L
         private const val MAX_LOOKAHEAD_DAYS = 7
     }
 }

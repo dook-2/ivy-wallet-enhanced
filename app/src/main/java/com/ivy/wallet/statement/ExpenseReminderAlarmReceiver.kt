@@ -1,3 +1,5 @@
+@file:Suppress("TooGenericExceptionCaught")
+
 package com.ivy.wallet.statement
 
 import android.Manifest
@@ -24,9 +26,14 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
 
-    @Inject lateinit var scheduler: ExpenseReminderAlarmScheduler
-    @Inject lateinit var preferences: ExpenseReminderPreferences
-    @Inject lateinit var notificationService: NotificationService
+    @Inject
+    lateinit var scheduler: ExpenseReminderAlarmScheduler
+
+    @Inject
+    lateinit var preferences: ExpenseReminderPreferences
+
+    @Inject
+    lateinit var notificationService: NotificationService
 
     override fun onReceive(context: Context, intent: Intent?) {
         val pendingResult = goAsync()
@@ -61,7 +68,9 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                     ExpenseReminderPreferences.ACTION_RESCHEDULE,
                     Intent.ACTION_BOOT_COMPLETED,
                     Intent.ACTION_TIME_CHANGED,
-                    Intent.ACTION_TIMEZONE_CHANGED -> Unit
+                    Intent.ACTION_TIMEZONE_CHANGED -> {
+                        // The finally block recalculates the next alarm for these events.
+                    }
                 }
             } catch (exception: Exception) {
                 // Scheduling is retried after the next app start or configuration change.

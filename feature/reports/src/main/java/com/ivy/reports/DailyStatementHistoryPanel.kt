@@ -1,0 +1,133 @@
+package com.ivy.reports
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivy.data.db.entity.DailyStatementRunEntity
+import com.ivy.domain.statement.DailyStatement
+import java.math.BigDecimal
+
+@Composable
+fun DailyStatementHistoryPanel(
+    modifier: Modifier = Modifier,
+    historyViewModel: DailyStatementHistoryViewModel = viewModel(),
+) {
+    LaunchedEffect(Unit) {
+        historyViewModel.loadHistory()
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Daily statements", fontWeight = FontWeight.Bold)
+            TextButton(
+                onClick = { historyViewModel.generatePreviousDay() },
+                enabled = !historyViewModel.loading,
+            ) {
+                Text("Generate yesterday")
+            }
+        }
+
+        historyViewModel.error?.let { message ->
+            Text(message)
+        }
+
+        historyViewModel.selectedStatement?.let { statement ->
+            StatementDetail(
+                statement = statement,
+                onClose = historyViewModel::clearSelection,
+            )
+        }
+
+        if (historyViewModel.runs.isEmpty()) {
+            Text("No statements generated yet.")
+        } else {
+            historyViewModel.runs.forEach { run ->
+                StatementHistoryRow(
+                    run = run,
+                    onClick = { historyViewModel.openStatement(run) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatementHistoryRow(
+    run: DailyStatementRunEntity,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text(run.statementDate, fontWeight = FontWeight.Medium)
+                Text(run.zoneId)
+            }
+            Text("View")
+        }
+    }
+}
+
+@Composable
+private fun StatementDetail(
+    statement: DailyStatement,
+    onClose: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(statement.date.toString(), fontWeight = FontWeight.Bold)
+                TextButton(onClick = onClose) { Text("Close") }
+            }
+            Text("Period: ${statement.periodStart} – ${statement.periodEndExclusive}")
+            Text("Transactions: ${statement.transactionCount}")
+            HorizontalDivider()
+            Text("Income", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.income)
+            Text("Expenditure", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.expenditure)
+            Text("Generated: ${statement.generatedAt}")
+            Text("Balances are recalculated from the current transaction ledger.")
+        }
+    }
+}
+
+@Composable
+private fun MoneyLines(values: Map<String, BigDecimal>) {
+    if (values.isEmpty()) {
+        Text("—")
+    } else {
+        values.toSortedMap().forEach { (asset, amount) ->
+            Text("$asset ${amount.toPlainString()}")
+        }
+    }
+}

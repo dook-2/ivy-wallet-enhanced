@@ -21,6 +21,7 @@ import com.ivy.data.datastore.DailyStatementSchedulePreferences
 import com.ivy.data.datastore.ExpenseReminderPreferences
 import com.ivy.data.datastore.ExpenseReminderSettings
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
+import com.ivy.domain.statement.ExpenseReminderSchedule
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -467,7 +468,10 @@ class SettingsViewModel @Inject constructor(
     private fun snoozeExpenseReminders() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                expenseReminderPreferences.setSnoozedUntil(Instant.now().plus(Duration.ofHours(ExpenseReminderSchedule.DEFAULT_INTERVAL_HOURS)))
+                val snoozeUntil = Instant.now().plus(
+                    Duration.ofHours(ExpenseReminderSchedule.DEFAULT_INTERVAL_HOURS),
+                )
+                expenseReminderPreferences.setSnoozedUntil(snoozeUntil)
             } catch (exception: Exception) {
                 Log.e("SettingsViewModel", "Unable to snooze expense reminders", exception)
             } finally {

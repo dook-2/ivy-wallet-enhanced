@@ -52,4 +52,26 @@ class DailyStatementScheduleTest {
         // 02:30 does not exist on this date; it resolves to 03:30 EDT.
         assertEquals(Instant.parse("2026-03-08T07:30:00Z"), result)
     }
+    @Test
+    fun freshInstallOnlyGeneratesThePreviousLocalDate() {
+        val yesterday = java.time.LocalDate.parse("2026-12-22")
+        assertEquals(
+            listOf(yesterday),
+            DailyStatementSchedule.missingDatesThrough(yesterday, emptySet()),
+        )
+    }
+
+    @Test
+    fun backfillsGapsAfterTheEarliestExistingStatementMarker() {
+        val first = java.time.LocalDate.parse("2026-12-20")
+        val second = java.time.LocalDate.parse("2026-12-21")
+        val yesterday = java.time.LocalDate.parse("2026-12-23")
+        assertEquals(
+            listOf(second, yesterday),
+            DailyStatementSchedule.missingDatesThrough(
+                through = yesterday,
+                generatedDates = setOf(first, java.time.LocalDate.parse("2026-12-22")),
+            ),
+        )
+    }
 }

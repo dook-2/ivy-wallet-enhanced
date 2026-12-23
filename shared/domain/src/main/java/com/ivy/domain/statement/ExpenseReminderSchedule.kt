@@ -58,13 +58,27 @@ data class ExpenseReminderSchedule(
             !local.toLocalTime().isAfter(activeUntil)
     }
 
-    fun nextOccurrence(after: Instant, zoneId: ZoneId): Instant {
+    fun nextOccurrence(
+        after: Instant,
+        zoneId: ZoneId,
+        snoozedUntil: Instant? = null,
+    ): Instant {
         val firstDate = after.atZone(zoneId).toLocalDate()
+        var regularOccurrence: Instant? = null
         for (dayOffset in 0..7) {
             val candidate = occurrencesForDate(firstDate.plusDays(dayOffset.toLong()), zoneId)
                 .firstOrNull { it.isAfter(after) }
-            if (candidate != null) return candidate
+            if (candidate != null) {
+                regularOccurrence = candidate
+                break
+            }
         }
-        error("Unable to calculate the next expense reminder occurrence")
+        val regular = requireNotNull(regularOccurrence) {
+            "Unable to calculate the next expense reminder occurrence"
+        }
+        val snooze = snoozedUntil?.takeIf {
+            it.isAfter(after) && isWithinActiveHours(it, zoneId) && it.isBefore(regular)
+        }
+        return snooze ?: regular
     }
 }

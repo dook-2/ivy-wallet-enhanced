@@ -67,6 +67,7 @@ class EncryptedBackupDataUseCase @Inject constructor(
             backupDataUseCase.importBackupFile(
                 backupFileUri = Uri.fromFile(plaintextZip),
                 onProgress = onProgress,
+                failOnError = true,
             )
         } finally {
             encryptedFile.delete()

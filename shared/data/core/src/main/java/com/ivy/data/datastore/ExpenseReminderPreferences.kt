@@ -17,8 +17,8 @@ import javax.inject.Singleton
 data class ExpenseReminderSettings(
     val enabled: Boolean = false,
     val paused: Boolean = false,
-    val activeFrom: LocalTime = LocalTime.of(7, 0),
-    val activeUntil: LocalTime = LocalTime.of(22, 0),
+    val activeFrom: LocalTime = LocalTime.of(DEFAULT_START_HOUR, DEFAULT_START_MINUTE),
+    val activeUntil: LocalTime = LocalTime.of(DEFAULT_END_HOUR, DEFAULT_END_MINUTE),
     val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     val snoozedUntil: Instant? = null,
 )
@@ -93,6 +93,10 @@ class ExpenseReminderPreferences @Inject constructor(
 
     companion object {
         const val ACTION_RESCHEDULE = "com.ivy.wallet.action.RESCHEDULE_EXPENSE_REMINDERS"
+        private const val DEFAULT_START_HOUR = 7
+        private const val DEFAULT_START_MINUTE = 0
+        private const val DEFAULT_END_HOUR = 22
+        private const val DEFAULT_END_MINUTE = 0
         private const val MINUTES_PER_HOUR = 60
         private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
     }

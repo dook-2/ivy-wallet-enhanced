@@ -141,6 +141,7 @@ private fun StatementDetail(
 }
 
 @Composable
+@Suppress("UnstableCollections")
 private fun MoneyLines(values: Map<String, BigDecimal>) {
     if (values.isEmpty()) {
         Text("—")

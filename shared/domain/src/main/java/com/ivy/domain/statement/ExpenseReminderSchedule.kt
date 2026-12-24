@@ -2,7 +2,6 @@
 
 package com.ivy.domain.statement
 
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -22,7 +21,7 @@ data class ExpenseReminderSchedule(
     val activeFrom: LocalTime = LocalTime.of(DEFAULT_START_HOUR, DEFAULT_START_MINUTE),
     val activeUntil: LocalTime = LocalTime.of(DEFAULT_END_HOUR, DEFAULT_END_MINUTE),
     val interval: Duration = Duration.ofHours(DEFAULT_INTERVAL_HOURS),
-    val activeDays: Set<DayOfWeek> = DayOfWeek.values().toSet(),
+    val activeDays: Set<java.time.DayOfWeek> = java.time.DayOfWeek.values().toSet(),
 ) {
     init {
         require(!activeFrom.isAfter(activeUntil)) {

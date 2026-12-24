@@ -1,3 +1,5 @@
+@file:Suppress("DataClassDefaultValues")
+
 package com.ivy.data.datastore
 
 import android.content.Context

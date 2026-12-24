@@ -71,8 +71,10 @@ class GenerateDailyStatementUseCase @Inject constructor(
         val canonicalRun = requireNotNull(
             statementRunDao.findByDateAndZone(dateKey, zoneKey),
         ) {
+
             "Daily statement generation marker was not persisted"
         }
+
         val canonicalGeneratedAt = Instant.ofEpochMilli(canonicalRun.generatedAtEpochMillis)
 
         return if (canonicalGeneratedAt == initialGeneratedAt) {

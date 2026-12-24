@@ -26,7 +26,7 @@ class EncryptedBackupDataUseCase @Inject constructor(
     suspend fun exportToFile(
         destinationUri: Uri,
         passphrase: CharArray,
-    ) = withContext(dispatchersProvider.io) {
+    ): Unit = withContext(dispatchersProvider.io) {
         val plaintextZip = File.createTempFile("ivy-plain-", ".zip", context.noBackupFilesDir)
         val encryptedFile = File.createTempFile("ivy-encrypted-", ".ivybackup", context.noBackupFilesDir)
         try {

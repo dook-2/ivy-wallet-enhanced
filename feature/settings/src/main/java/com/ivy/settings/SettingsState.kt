@@ -1,3 +1,5 @@
+@file:Suppress("DataClassDefaultValues")
+
 package com.ivy.settings
 
 import com.ivy.base.legacy.Theme

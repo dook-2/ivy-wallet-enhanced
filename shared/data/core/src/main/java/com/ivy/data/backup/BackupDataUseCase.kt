@@ -358,7 +358,8 @@ class BackupDataUseCase @Inject constructor(
                 tagAssociations.await()
 
                 onProgress(0.9)
-            }        }
+            }
+        }
     }
 
     private fun restoreSharedPreferences(values: Map<String, String>) {

@@ -315,53 +315,50 @@ class BackupDataUseCase @Inject constructor(
     ) {
         withContext(dispatchersProvider.io) {
             backupTransactionRunner.runInTransaction {
-            transactionWriter.saveMany(completeData.transactions)
-            onProgress(0.6)
+                transactionWriter.saveMany(completeData.transactions)
+                onProgress(0.6)
 
-            val accounts = async {
-                val domainAccounts = with(accountMapper) {
-                    completeData.accounts.mapNotNull { entity ->
-                        entity.toDomain().getOrNull()
+                val accounts = async {
+                    val domainAccounts = with(accountMapper) {
+                        completeData.accounts.mapNotNull { entity ->
+                            entity.toDomain().getOrNull()
+                        }
                     }
+                    accountRepository.saveMany(domainAccounts)
                 }
-                accountRepository.saveMany(domainAccounts)
-            }
-            val budgets = async { budgetWriter.saveMany(completeData.budgets) }
-            val categories =
-                async { categoryWriter.saveMany(completeData.categories) }
-            accounts.await()
-            budgets.await()
-            categories.await()
+                val budgets = async { budgetWriter.saveMany(completeData.budgets) }
+                val categories = async { categoryWriter.saveMany(completeData.categories) }
+                accounts.await()
+                budgets.await()
+                categories.await()
 
-            onProgress(0.7)
+                onProgress(0.7)
 
-            val loans = async { loanWriter.saveMany(completeData.loans) }
-            val loanRecords =
-                async { loanRecordWriter.saveMany(completeData.loanRecords) }
+                val loans = async { loanWriter.saveMany(completeData.loans) }
+                val loanRecords = async { loanRecordWriter.saveMany(completeData.loanRecords) }
 
-            loans.await()
-            loanRecords.await()
+                loans.await()
+                loanRecords.await()
 
-            onProgress(0.8)
+                onProgress(0.8)
 
-            val tags = async { tagsWriter.save(completeData.tags) }
-            val tagAssociations = async { tagAssociationWriter.save(completeData.tagAssociations) }
+                val tags = async { tagsWriter.save(completeData.tags) }
+                val tagAssociations = async { tagAssociationWriter.save(completeData.tagAssociations) }
 
-            val plannedPayments =
-                async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
-            val settings = async {
-                settingsWriter.deleteAll()
-                settingsWriter.saveMany(completeData.settings)
-            }
+                val plannedPayments =
+                    async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
+                val settings = async {
+                    settingsWriter.deleteAll()
+                    settingsWriter.saveMany(completeData.settings)
+                }
 
-            plannedPayments.await()
-            settings.await()
-            tags.await()
-            tagAssociations.await()
+                plannedPayments.await()
+                settings.await()
+                tags.await()
+                tagAssociations.await()
 
-            onProgress(0.9)
-            }
-        }
+                onProgress(0.9)
+            }        }
     }
 
     private fun restoreSharedPreferences(values: Map<String, String>) {

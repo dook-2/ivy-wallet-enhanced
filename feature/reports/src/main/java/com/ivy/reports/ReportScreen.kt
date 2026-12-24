@@ -88,6 +88,7 @@ fun BoxWithConstraintsScope.ReportScreen(
 
 @ExperimentalFoundationApi
 @Composable
+@Suppress("LongMethod")
 private fun BoxWithConstraintsScope.UI(
     state: ReportScreenState = ReportScreenState(),
     onEventHandler: (ReportScreenEvent) -> Unit = {},

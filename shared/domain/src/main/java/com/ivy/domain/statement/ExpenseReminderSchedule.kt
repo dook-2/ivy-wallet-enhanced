@@ -2,6 +2,7 @@
 
 package com.ivy.domain.statement
 
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate

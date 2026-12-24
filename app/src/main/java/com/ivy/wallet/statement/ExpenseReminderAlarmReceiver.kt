@@ -10,8 +10,6 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.ivy.data.datastore.ExpenseReminderPreferences
 import com.ivy.domain.statement.ExpenseReminderSchedule
-import java.time.Duration
-import java.time.ZoneId
 import com.ivy.wallet.android.notification.IvyNotificationChannel
 import com.ivy.wallet.android.notification.NotificationService
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,8 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.time.Instant
 import timber.log.Timber
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -96,7 +96,9 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            return
+        }
 
         val notification = notificationService.defaultIvyNotification(
             channel = IvyNotificationChannel.TRANSACTION_REMINDER,

@@ -26,6 +26,7 @@ object DailyStatementSchedule {
             localDate.plusDays(1).atTime(localTime).atZone(zoneId).toInstant()
         }
     }
+
     /**
      * Returns missing local dates through [through]. With no existing markers,
      * only [through] is generated, avoiding fabricated pre-install history.

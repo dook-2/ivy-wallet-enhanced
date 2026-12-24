@@ -7,8 +7,8 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.ivy.base.legacy.appContext
 import com.ivy.data.datastore.DailyStatementSchedulePreferences
-import com.ivy.wallet.statement.ExpenseReminderAlarmScheduler
 import com.ivy.domain.statement.CatchUpDailyStatementsUseCase
+import com.ivy.wallet.statement.ExpenseReminderAlarmScheduler
 import com.ivy.wallet.statement.DailyStatementAlarmScheduler
 import com.ivy.wallet.statement.DailyStatementNotificationPublisher
 import dagger.hilt.android.HiltAndroidApp

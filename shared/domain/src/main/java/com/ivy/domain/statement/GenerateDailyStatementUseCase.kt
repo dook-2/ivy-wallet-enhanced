@@ -38,8 +38,10 @@ class GenerateDailyStatementUseCase @Inject constructor(
         val ledger = transactionRepository.findAll().map { it.toStatementTransaction() }
         val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
         val opening = accountRepository.findAll().associate { account ->
-            account.id.value to (ledgerOpening[account.id.value]
-                ?: mapOf(account.asset.code to java.math.BigDecimal.ZERO))
+            account.id.value to (
+                ledgerOpening[account.id.value]
+                    ?: mapOf(account.asset.code to java.math.BigDecimal.ZERO)
+                )
         }
 
         // Calculate before inserting the marker: a failed calculation must not

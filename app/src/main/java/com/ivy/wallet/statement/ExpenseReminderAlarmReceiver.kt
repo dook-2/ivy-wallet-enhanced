@@ -61,7 +61,9 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                             if (schedule.isWithinActiveHours(snoozedUntil, zone)) {
                                 // A regular slot that falls before the snooze deadline must
                                 // not break the snooze; the scheduler will arm the snooze time.
-                                if (snoozedUntil.isAfter(now)) return@launch
+                                if (snoozedUntil.isAfter(now)) {
+                                    return@launch
+                                }
                             }
                             preferences.setSnoozedUntil(null)
                         }

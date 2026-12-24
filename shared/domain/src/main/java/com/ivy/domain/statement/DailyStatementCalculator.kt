@@ -1,3 +1,5 @@
+@file:Suppress("DataClassDefaultValues", "DataClassTypedIDs")
+
 package com.ivy.domain.statement
 
 import java.math.BigDecimal
@@ -127,7 +129,9 @@ class DailyStatementCalculator @Inject constructor() {
         transactions.forEach { transaction ->
             if (!transaction.settled || transaction.occurredAt < start ||
                 transaction.occurredAt >= endExclusive
-            ) return@forEach
+            ) {
+                return@forEach
+            }
 
             count++
             when (transaction.type) {

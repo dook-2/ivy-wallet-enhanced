@@ -186,7 +186,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
 
 @ExperimentalFoundationApi
 @Composable
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod", "ParameterNaming", "UnstableCollections")
 private fun BoxWithConstraintsScope.UI(
     currencyCode: String,
     theme: Theme,

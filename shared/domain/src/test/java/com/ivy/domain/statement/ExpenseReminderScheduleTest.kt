@@ -1,3 +1,5 @@
+@file:Suppress("Wrapping", "NoConsecutiveBlankLines")
+
 package com.ivy.domain.statement
 
 import org.junit.Assert.assertEquals

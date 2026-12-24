@@ -52,7 +52,9 @@ class ExpenseReminderAlarmReceiver : BroadcastReceiver() {
                             interval = Duration.ofHours(ExpenseReminderSchedule.DEFAULT_INTERVAL_HOURS),
                             activeDays = settings.activeDays,
                         )
-                        if (!schedule.isWithinActiveHours(now, zone)) return@launch
+                        if (!schedule.isWithinActiveHours(now, zone)) {
+                            return@launch
+                        }
 
                         val snoozedUntil = settings.snoozedUntil
                         if (snoozedUntil != null) {

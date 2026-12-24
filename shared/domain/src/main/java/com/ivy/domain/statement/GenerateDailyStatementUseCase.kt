@@ -69,8 +69,10 @@ class GenerateDailyStatementUseCase @Inject constructor(
         // A concurrent caller may have inserted the marker first. Always return
         // the canonical first-generation timestamp stored under the unique key.
         val canonicalRun = requireNotNull(
-            statementRunDao.findByDateAndZone(dateKey, zoneKey)
-        ) { "Daily statement generation marker was not persisted" }
+            statementRunDao.findByDateAndZone(dateKey, zoneKey),
+        ) {
+            "Daily statement generation marker was not persisted"
+        }
         val canonicalGeneratedAt = Instant.ofEpochMilli(canonicalRun.generatedAtEpochMillis)
 
         return if (canonicalGeneratedAt == initialGeneratedAt) {

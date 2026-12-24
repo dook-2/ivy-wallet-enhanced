@@ -1,10 +1,13 @@
 package com.ivy.data.di
 
 import android.content.Context
+import com.ivy.data.backup.BackupTransactionRunner
+import com.ivy.data.backup.RoomBackupTransactionRunner
 import com.ivy.data.db.IvyRoomDatabase
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.BudgetDao
 import com.ivy.data.db.dao.read.CategoryDao
+import com.ivy.data.db.dao.read.DailyStatementRunDao
 import com.ivy.data.db.dao.read.ExchangeRatesDao
 import com.ivy.data.db.dao.read.LoanDao
 import com.ivy.data.db.dao.read.LoanRecordDao
@@ -17,6 +20,7 @@ import com.ivy.data.db.dao.read.UserDao
 import com.ivy.data.db.dao.write.WriteAccountDao
 import com.ivy.data.db.dao.write.WriteBudgetDao
 import com.ivy.data.db.dao.write.WriteCategoryDao
+import com.ivy.data.db.dao.write.WriteDailyStatementRunDao
 import com.ivy.data.db.dao.write.WriteExchangeRatesDao
 import com.ivy.data.db.dao.write.WriteLoanDao
 import com.ivy.data.db.dao.write.WriteLoanRecordDao
@@ -37,129 +41,96 @@ import javax.inject.Singleton
 object RoomDbModule {
 
     @Provides
+    fun provideBackupTransactionRunner(
+        runner: RoomBackupTransactionRunner,
+    ): BackupTransactionRunner = runner
+
+    @Provides
     @Singleton
     fun provideIvyRoomDatabase(
         @ApplicationContext appContext: Context,
-    ): IvyRoomDatabase {
-        return IvyRoomDatabase.create(
-            applicationContext = appContext,
-        )
-    }
+    ): IvyRoomDatabase = IvyRoomDatabase.create(applicationContext = appContext)
 
     @Provides
-    fun provideUserDao(db: IvyRoomDatabase): UserDao {
-        return db.userDao
-    }
+    fun provideUserDao(db: IvyRoomDatabase): UserDao = db.userDao
 
     @Provides
-    fun provideAccountDao(db: IvyRoomDatabase): AccountDao {
-        return db.accountDao
-    }
+    fun provideAccountDao(db: IvyRoomDatabase): AccountDao = db.accountDao
 
     @Provides
-    fun provideTransactionDao(db: IvyRoomDatabase): TransactionDao {
-        return db.transactionDao
-    }
+    fun provideTransactionDao(db: IvyRoomDatabase): TransactionDao = db.transactionDao
 
     @Provides
-    fun provideCategoryDao(db: IvyRoomDatabase): CategoryDao {
-        return db.categoryDao
-    }
+    fun provideCategoryDao(db: IvyRoomDatabase): CategoryDao = db.categoryDao
 
     @Provides
-    fun provideBudgetDao(db: IvyRoomDatabase): BudgetDao {
-        return db.budgetDao
-    }
+    fun provideBudgetDao(db: IvyRoomDatabase): BudgetDao = db.budgetDao
 
     @Provides
-    fun provideSettingsDao(db: IvyRoomDatabase): SettingsDao {
-        return db.settingsDao
-    }
+    fun provideSettingsDao(db: IvyRoomDatabase): SettingsDao = db.settingsDao
 
     @Provides
-    fun provideLoanDao(db: IvyRoomDatabase): LoanDao {
-        return db.loanDao
-    }
+    fun provideExchangeRatesDao(db: IvyRoomDatabase): ExchangeRatesDao = db.exchangeRatesDao
 
     @Provides
-    fun provideLoanRecordDao(db: IvyRoomDatabase): LoanRecordDao {
-        return db.loanRecordDao
-    }
+    fun provideLoanDao(db: IvyRoomDatabase): LoanDao = db.loanDao
 
     @Provides
-    fun providePlannedPaymentRuleDao(db: IvyRoomDatabase): PlannedPaymentRuleDao {
-        return db.plannedPaymentRuleDao
-    }
+    fun provideLoanRecordDao(db: IvyRoomDatabase): LoanRecordDao = db.loanRecordDao
 
     @Provides
-    fun provideTagDao(db: IvyRoomDatabase): TagDao {
-        return db.tagDao
-    }
+    fun providePlannedPaymentRuleDao(db: IvyRoomDatabase): PlannedPaymentRuleDao =
+        db.plannedPaymentRuleDao
 
     @Provides
-    fun provideTagAssociationDao(db: IvyRoomDatabase): TagAssociationDao {
-        return db.tagAssociationDao
-    }
+    fun provideTagDao(db: IvyRoomDatabase): TagDao = db.tagDao
 
     @Provides
-    fun provideExchangeRatesDao(
-        roomDatabase: IvyRoomDatabase
-    ): ExchangeRatesDao {
-        return roomDatabase.exchangeRatesDao
-    }
+    fun provideTagAssociationDao(db: IvyRoomDatabase): TagAssociationDao = db.tagAssociationDao
 
     @Provides
-    fun provideWriteAccountDao(db: IvyRoomDatabase): WriteAccountDao {
-        return db.writeAccountDao
-    }
+    fun provideDailyStatementRunDao(db: IvyRoomDatabase): DailyStatementRunDao =
+        db.dailyStatementRunDao
 
     @Provides
-    fun provideWriteTransactionDao(db: IvyRoomDatabase): WriteTransactionDao {
-        return db.writeTransactionDao
-    }
+    fun provideWriteAccountDao(db: IvyRoomDatabase): WriteAccountDao = db.writeAccountDao
 
     @Provides
-    fun provideWriteCategoryDao(db: IvyRoomDatabase): WriteCategoryDao {
-        return db.writeCategoryDao
-    }
+    fun provideWriteTransactionDao(db: IvyRoomDatabase): WriteTransactionDao =
+        db.writeTransactionDao
 
     @Provides
-    fun provideWriteBudgetDao(db: IvyRoomDatabase): WriteBudgetDao {
-        return db.writeBudgetDao
-    }
+    fun provideWriteCategoryDao(db: IvyRoomDatabase): WriteCategoryDao = db.writeCategoryDao
 
     @Provides
-    fun provideWriteSettingsDao(db: IvyRoomDatabase): WriteSettingsDao {
-        return db.writeSettingsDao
-    }
+    fun provideWriteBudgetDao(db: IvyRoomDatabase): WriteBudgetDao = db.writeBudgetDao
 
     @Provides
-    fun provideWriteLoanDao(db: IvyRoomDatabase): WriteLoanDao {
-        return db.writeLoanDao
-    }
+    fun provideWriteSettingsDao(db: IvyRoomDatabase): WriteSettingsDao = db.writeSettingsDao
 
     @Provides
-    fun provideWriteLoanRecordDao(db: IvyRoomDatabase): WriteLoanRecordDao {
-        return db.writeLoanRecordDao
-    }
+    fun provideWriteLoanDao(db: IvyRoomDatabase): WriteLoanDao = db.writeLoanDao
 
     @Provides
-    fun provideWritePlannedPaymentRuleDao(db: IvyRoomDatabase): WritePlannedPaymentRuleDao {
-        return db.writePlannedPaymentRuleDao
-    }
+    fun provideWriteLoanRecordDao(db: IvyRoomDatabase): WriteLoanRecordDao =
+        db.writeLoanRecordDao
 
     @Provides
-    fun provideWriteExchangeRatesDao(db: IvyRoomDatabase): WriteExchangeRatesDao {
-        return db.writeExchangeRatesDao
-    }
+    fun provideWritePlannedPaymentRuleDao(db: IvyRoomDatabase): WritePlannedPaymentRuleDao =
+        db.writePlannedPaymentRuleDao
 
     @Provides
-    fun provideWriteTagDao(db: IvyRoomDatabase): WriteTagDao {
-        return db.writeTagDao
-    }
+    fun provideWriteExchangeRatesDao(db: IvyRoomDatabase): WriteExchangeRatesDao =
+        db.writeExchangeRatesDao
 
     @Provides
-    fun provideWriteTagAssociationDao(db: IvyRoomDatabase): WriteTagAssociationDao {
-        return db.writeTagAssociationDao
-    }
+    fun provideWriteTagDao(db: IvyRoomDatabase): WriteTagDao = db.writeTagDao
+
+    @Provides
+    fun provideWriteTagAssociationDao(db: IvyRoomDatabase): WriteTagAssociationDao =
+        db.writeTagAssociationDao
+
+    @Provides
+    fun provideWriteDailyStatementRunDao(db: IvyRoomDatabase): WriteDailyStatementRunDao =
+        db.writeDailyStatementRunDao
 }

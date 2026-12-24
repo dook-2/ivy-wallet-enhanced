@@ -1,0 +1,153 @@
+package com.ivy.reports
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivy.data.db.entity.DailyStatementRunEntity
+import com.ivy.domain.statement.DailyStatement
+import java.math.BigDecimal
+
+@Composable
+fun DailyStatementHistoryPanel(
+    modifier: Modifier = Modifier,
+    historyViewModel: DailyStatementHistoryViewModel? = null,
+) {
+    // Keep the legacy ReportScreen Paparazzi baselines focused on the existing report UI.
+    // The statement panel depends on a runtime ViewModel and is covered by its own logic tests.
+    if (LocalInspectionMode.current) return
+    val model = historyViewModel ?: viewModel()
+
+    LaunchedEffect(Unit) {
+        model.loadHistory()
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Daily statements", fontWeight = FontWeight.Bold)
+            TextButton(
+                onClick = { model.generatePreviousDay() },
+                enabled = !model.loading,
+            ) {
+                Text("Generate yesterday")
+            }
+        }
+
+        model.error?.let { message ->
+            Text(message)
+        }
+
+        model.selectedStatement?.let { statement ->
+            StatementDetail(
+                statement = statement,
+                onClose = model::clearSelection,
+            )
+        }
+
+        if (model.runs.isEmpty()) {
+            Text("No statements generated yet.")
+        } else {
+            model.runs.forEach { run ->
+                StatementHistoryRow(
+                    run = run,
+                    onClick = { model.openStatement(run) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatementHistoryRow(
+    run: DailyStatementRunEntity,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text(run.statementDate, fontWeight = FontWeight.Medium)
+                Text(run.zoneId)
+            }
+            Text("View")
+        }
+    }
+}
+
+@Composable
+private fun StatementDetail(
+    statement: DailyStatement,
+    onClose: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(statement.date.toString(), fontWeight = FontWeight.Bold)
+                TextButton(onClick = onClose) { Text("Close") }
+            }
+            Text("Period: ${statement.periodStart} – ${statement.periodEndExclusive}")
+            Text("Transactions: ${statement.transactionCount}")
+            HorizontalDivider()
+            Text("Income", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.income)
+            Text("Expenditure", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.expenditure)
+            Text("Account balances", fontWeight = FontWeight.SemiBold)
+            statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
+                Text("Account $accountId", fontWeight = FontWeight.Medium)
+                balances.opening.toSortedMap().forEach { (asset, amount) ->
+                    Text("Opening · $asset ${amount.toPlainString()}")
+                }
+                balances.movement.toSortedMap().forEach { (asset, amount) ->
+                    Text("Movement · $asset ${amount.toPlainString()}")
+                }
+                balances.closing.toSortedMap().forEach { (asset, amount) ->
+                    Text("Closing · $asset ${amount.toPlainString()}")
+                }
+            }
+            Text("Generated: ${statement.generatedAt}")
+            Text("Balances are recalculated from the current transaction ledger.")
+        }
+    }
+}
+
+@Composable
+@Suppress("UnstableCollections")
+private fun MoneyLines(values: Map<String, BigDecimal>) {
+    if (values.isEmpty()) {
+        Text("—")
+    } else {
+        values.toSortedMap().forEach { (asset, amount) ->
+            Text("$asset ${amount.toPlainString()}")
+        }
+    }
+}

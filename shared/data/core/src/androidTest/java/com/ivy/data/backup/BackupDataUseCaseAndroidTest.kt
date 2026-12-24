@@ -77,7 +77,8 @@ class BackupDataUseCaseAndroidTest {
             tagsReader = db.tagDao,
             tagAssociationReader = db.tagAssociationDao,
             tagsWriter = db.writeTagDao,
-            tagAssociationWriter = db.writeTagAssociationDao
+            tagAssociationWriter = db.writeTagAssociationDao,
+            backupTransactionRunner = RoomBackupTransactionRunner(db)
         )
     }
 
@@ -89,6 +90,33 @@ class BackupDataUseCaseAndroidTest {
     @Test
     fun backup450_150() = runBlocking {
         backupTestCase("450-150")
+    }
+
+    @Test
+    fun encryptedBackupCanBeAuthenticatedAndRestoredFromPrivateFile() = runBlocking {
+        val sourceUri = copyTestResourceToInternalStorage("backups/450-150.zip")
+        val sourceZip = File(requireNotNull(sourceUri.path))
+        val encryptedFile = tempAndroidFile("encrypted-backup", ".ivybackup")
+        val restoredZip = tempAndroidFile("restored-backup", ".zip")
+        val passphrase = "correct horse battery staple".toCharArray()
+        val cipher = PassphraseBackupCipher()
+
+        try {
+            cipher.encrypt(sourceZip, encryptedFile, passphrase)
+            cipher.decrypt(encryptedFile, restoredZip, passphrase)
+
+            val result = useCase.importBackupFile(
+                backupFile = restoredZip,
+                onProgress = {},
+                failOnError = true,
+            )
+            result.shouldBeSuccessful()
+        } finally {
+            passphrase.fill('\u0000')
+            sourceZip.delete()
+            encryptedFile.delete()
+            restoredZip.delete()
+        }
     }
 
     private suspend fun backupTestCase(version: String) {

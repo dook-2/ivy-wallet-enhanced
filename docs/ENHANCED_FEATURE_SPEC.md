@@ -25,7 +25,19 @@ Required fields:
 - opening and closing balance per account;
 - total income and total expenditure for the statement period;
 - category-level expenditure totals;
-- transaction count and transaction detail references.
+- transaction count and transaction detail references;
+- total income and expenditure, each with a per-account breakdown;
+- transfer totals and individual source-to-destination transfer details;
+- end-of-day outstanding debts split into receivables (owed to the user) and payables (owed by the user);
+- planned payments split into upcoming, due, overdue, and completed states, with due dates and linked accounts where available.
+
+Daily statement presentation separates **daily cash flow** from **end-of-day obligations**. Outstanding debt balances and unpaid planned payments are not added to daily expenditure. A planned payment contributes to expenditure only when Ivy's authoritative transaction ledger records it as an actual expense. Debt balances and repayments must follow the existing loan and loan-record semantics; the statement must not infer payments from a loan's original amount alone.
+
+Per-account reporting:
+- income and expenses are shown as both global totals and account-level subtotals;
+- transfers are shown as outgoing and incoming movements, with source/destination account labels; they are excluded from income and expenditure;
+- currencies remain separate, including transfer legs when source and destination currencies differ;
+- each account reconciles as opening + income - expenses - transfers out + transfers in = closing, using the actual destination amount for the receiving account.
 
 Accounting rules:
 1. Store monetary values as integer minor units (pesewas for GHS) or the existing exact-money representation. Do not introduce binary floating-point arithmetic for money.

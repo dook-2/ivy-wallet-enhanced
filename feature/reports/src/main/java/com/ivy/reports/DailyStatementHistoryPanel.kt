@@ -138,7 +138,8 @@ private fun StatementDetail(
             statement.transferDetails.forEach { transfer ->
                 val source = statement.accountNames[transfer.sourceAccountId] ?: "Account name unavailable"
                 val destination = statement.accountNames[transfer.destinationAccountId] ?: "Account name unavailable"
-                Text("$source → $destination · ${transfer.sourceAmount.assetCode} ${transfer.sourceAmount.amount.toPlainString()}")
+                val sent = transfer.sourceAmount
+                Text("$source → $destination · ${sent.assetCode} ${sent.amount.toPlainString()}")
             }
             Text("Account balances", fontWeight = FontWeight.SemiBold)
             statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->

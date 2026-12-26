@@ -58,7 +58,7 @@ data class DailyStatement(
  */
 class DailyStatementCalculator @Inject constructor() {
     /**
-     * Derives the ledger opening position from all settled transactions before
+     * Derives the ledger opening position from all transactions before
      * the requested local-day boundary. Ivy's current account schema has no
      * separate opening-balance field, so this follows the existing ledger model.
      */

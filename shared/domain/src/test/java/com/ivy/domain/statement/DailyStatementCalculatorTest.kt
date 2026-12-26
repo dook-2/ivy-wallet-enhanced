@@ -36,6 +36,13 @@ class DailyStatementCalculatorTest {
             openingBalances = mapOf(accountA to mapOf("GHS" to BigDecimal("50.00"))))
         assertEquals(BigDecimal("100.00"), result.income["GHS"])
         assertEquals(BigDecimal("25.50"), result.expenditure["GHS"])
+        assertEquals(BigDecimal("100.00"), result.accountIncome[accountA]?.get("GHS"))
+        assertEquals(BigDecimal("25.50"), result.accountExpenditure[accountA]?.get("GHS"))
+        assertEquals(BigDecimal("20.00"), result.transfersOut["GHS"])
+        assertEquals(BigDecimal("20.00"), result.transfersIn["GHS"])
+        assertEquals(1, result.transferDetails.size)
+        assertEquals(accountA, result.transferDetails.single().sourceAccountId)
+        assertEquals(accountB, result.transferDetails.single().destinationAccountId)
         assertEquals(3, result.transactionCount)
         // Account movement includes income, expenditure and the outgoing transfer:
         // 100.00 - 25.50 - 20.00 = 54.50.

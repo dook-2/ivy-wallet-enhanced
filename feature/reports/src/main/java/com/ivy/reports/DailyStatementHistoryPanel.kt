@@ -117,10 +117,29 @@ private fun StatementDetail(
             Text("Period: ${statement.periodStart} – ${statement.periodEndExclusive}")
             Text("Transactions: ${statement.transactionCount}")
             HorizontalDivider()
-            Text("Income", fontWeight = FontWeight.SemiBold)
+            Text("Income · total", fontWeight = FontWeight.SemiBold)
             MoneyLines(statement.income)
-            Text("Expenditure", fontWeight = FontWeight.SemiBold)
+            Text("Income · per account", fontWeight = FontWeight.Medium)
+            statement.accountIncome.toSortedMap(compareBy { it.toString() }).forEach { (accountId, amounts) ->
+                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
+                MoneyLines(amounts)
+            }
+            Text("Expenses · total", fontWeight = FontWeight.SemiBold)
             MoneyLines(statement.expenditure)
+            Text("Expenses · per account", fontWeight = FontWeight.Medium)
+            statement.accountExpenditure.toSortedMap(compareBy { it.toString() }).forEach { (accountId, amounts) ->
+                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
+                MoneyLines(amounts)
+            }
+            Text("Transfers · sent", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.transfersOut)
+            Text("Transfers · received", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.transfersIn)
+            statement.transferDetails.forEach { transfer ->
+                val source = statement.accountNames[transfer.sourceAccountId] ?: "Account name unavailable"
+                val destination = statement.accountNames[transfer.destinationAccountId] ?: "Account name unavailable"
+                Text("$source → $destination · ${transfer.sourceAmount.assetCode} ${transfer.sourceAmount.amount.toPlainString()}")
+            }
             Text("Account balances", fontWeight = FontWeight.SemiBold)
             statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
                 Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)

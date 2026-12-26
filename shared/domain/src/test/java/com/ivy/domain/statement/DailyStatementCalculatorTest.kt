@@ -46,7 +46,7 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
-    fun excludesTransactionsOutsideLocalDayAndUnsettledTransactions() {
+    fun excludesTransactionsOutsideLocalDayButIncludesUnsettledTransactionsLikeIvyBalances() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
                 Instant.parse("2026-12-23T23:59:59Z"), true, accountA, money("5.00")),
@@ -56,8 +56,8 @@ class DailyStatementCalculatorTest {
                 Instant.parse("2026-12-23T11:00:00Z"), false, accountA, money("99.00")),
         )
         val result = calculator.calculate(date, zone, generatedAt, transactions)
-        assertEquals(1, result.transactionCount)
-        assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
+        assertEquals(2, result.transactionCount)
+        assertEquals(BigDecimal("12.00"), result.expenditure["GHS"])
     }
 
     @Test

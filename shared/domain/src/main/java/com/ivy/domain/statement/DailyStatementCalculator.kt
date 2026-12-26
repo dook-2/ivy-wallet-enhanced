@@ -55,6 +55,7 @@ data class DailyStatement(
 /**
  * Pure calculation. Opening balances must be supplied by the caller as at the
  * start of the period. Assets are kept separate and are never implicitly FX-converted.
+ * All transactions are included to match Ivy's existing account balance calculation.
  */
 class DailyStatementCalculator @Inject constructor() {
     /**

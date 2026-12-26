@@ -48,6 +48,8 @@ data class DailyStatement(
     val expenditure: Map<String, BigDecimal>,
     val categoryExpenditure: Map<UUID?, Map<String, BigDecimal>>,
     val accountBalances: Map<UUID, AccountStatementBalance>,
+    /** Human-readable account labels for presentation; never expose UUIDs as names. */
+    val accountNames: Map<UUID, String> = emptyMap(),
 )
 
 /**
@@ -76,7 +78,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
-            if (!transaction.settled || transaction.occurredAt >= start) return@forEach
+            if (transaction.occurredAt >= start) return@forEach
             when (transaction.type) {
                 StatementTransactionType.INCOME ->
                     apply(transaction.sourceAccountId, transaction.sourceAmount, true)
@@ -127,9 +129,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
-            if (!transaction.settled || transaction.occurredAt < start ||
-                transaction.occurredAt >= endExclusive
-            ) {
+            if (transaction.occurredAt < start || transaction.occurredAt >= endExclusive) {
                 return@forEach
             }
 

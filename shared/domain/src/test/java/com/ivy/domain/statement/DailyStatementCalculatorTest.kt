@@ -74,21 +74,23 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
-    fun derivesOpeningBalanceFromEarlierSettledLedgerEntries() {
+    fun derivesOpeningBalanceFromAllEarlierLedgerEntriesIncludingUnsettled() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
                 Instant.parse("2026-12-22T08:00:00Z"), true, accountA, money("80.00")),
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
                 Instant.parse("2026-12-22T09:00:00Z"), true, accountA, money("30.00")),
+            StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
+                Instant.parse("2026-12-22T10:00:00Z"), false, accountA, money("10.00")),
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
                 Instant.parse("2026-12-23T09:00:00Z"), true, accountA, money("10.00")),
         )
         val opening = calculator.calculateOpeningBalances(date, zone, transactions)
         val result = calculator.calculate(date, zone, generatedAt, transactions, opening)
 
-        assertEquals(BigDecimal("50.00"), result.accountBalances[accountA]?.opening?.get("GHS"))
+        assertEquals(BigDecimal("60.00"), result.accountBalances[accountA]?.opening?.get("GHS"))
         assertEquals(BigDecimal("-10.00"), result.accountBalances[accountA]?.movement?.get("GHS"))
-        assertEquals(BigDecimal("40.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
+        assertEquals(BigDecimal("50.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
     }
 
     @Test

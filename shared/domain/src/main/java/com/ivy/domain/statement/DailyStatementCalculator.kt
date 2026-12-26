@@ -37,6 +37,14 @@ data class AccountStatementBalance(
     val closing: Map<String, BigDecimal>,
 )
 
+data class StatementTransfer(
+    val occurredAt: Instant,
+    val sourceAccountId: UUID,
+    val destinationAccountId: UUID,
+    val sourceAmount: StatementMoney,
+    val destinationAmount: StatementMoney,
+)
+
 data class DailyStatement(
     val date: LocalDate,
     val zoneId: String,
@@ -46,6 +54,11 @@ data class DailyStatement(
     val transactionCount: Int,
     val income: Map<String, BigDecimal>,
     val expenditure: Map<String, BigDecimal>,
+    val accountIncome: Map<UUID, Map<String, BigDecimal>>,
+    val accountExpenditure: Map<UUID, Map<String, BigDecimal>>,
+    val transfersOut: Map<String, BigDecimal>,
+    val transfersIn: Map<String, BigDecimal>,
+    val transferDetails: List<StatementTransfer>,
     val categoryExpenditure: Map<UUID?, Map<String, BigDecimal>>,
     val accountBalances: Map<UUID, AccountStatementBalance>,
     /** Human-readable account labels for presentation; never expose UUIDs as names. */
@@ -114,6 +127,11 @@ class DailyStatementCalculator @Inject constructor() {
         val endExclusive = date.plusDays(1).atStartOfDay(zoneId).toInstant()
         val income = mutableMapOf<String, BigDecimal>()
         val expenditure = mutableMapOf<String, BigDecimal>()
+        val accountIncome = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
+        val accountExpenditure = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
+        val transfersOut = mutableMapOf<String, BigDecimal>()
+        val transfersIn = mutableMapOf<String, BigDecimal>()
+        val transferDetails = mutableListOf<StatementTransfer>()
         val categoryExpenditure = mutableMapOf<UUID?, MutableMap<String, BigDecimal>>()
         val movements = mutableMapOf<UUID, MutableMap<String, BigDecimal>>()
         var count = 0
@@ -138,10 +156,18 @@ class DailyStatementCalculator @Inject constructor() {
             when (transaction.type) {
                 StatementTransactionType.INCOME -> {
                     add(income, transaction.sourceAmount)
+                    val accountTotals = accountIncome.getOrPut(transaction.sourceAccountId) {
+                        mutableMapOf()
+                    }
+                    add(accountTotals, transaction.sourceAmount)
                     move(transaction.sourceAccountId, transaction.sourceAmount, true)
                 }
                 StatementTransactionType.EXPENSE -> {
                     add(expenditure, transaction.sourceAmount)
+                    val accountTotals = accountExpenditure.getOrPut(transaction.sourceAccountId) {
+                        mutableMapOf()
+                    }
+                    add(accountTotals, transaction.sourceAmount)
                     val categoryTotals = categoryExpenditure.getOrPut(transaction.categoryId) {
                         mutableMapOf()
                     }
@@ -158,6 +184,15 @@ class DailyStatementCalculator @Inject constructor() {
                     val destinationAmount = requireNotNull(transaction.destinationAmount) {
                         "Transfer ${transaction.id} has no destination amount"
                     }
+                    add(transfersOut, transaction.sourceAmount)
+                    add(transfersIn, destinationAmount)
+                    transferDetails += StatementTransfer(
+                        occurredAt = transaction.occurredAt,
+                        sourceAccountId = transaction.sourceAccountId,
+                        destinationAccountId = destinationId,
+                        sourceAmount = transaction.sourceAmount,
+                        destinationAmount = destinationAmount,
+                    )
                     move(transaction.sourceAccountId, transaction.sourceAmount, false)
                     move(destinationId, destinationAmount, true)
                 }
@@ -183,6 +218,11 @@ class DailyStatementCalculator @Inject constructor() {
             transactionCount = count,
             income = income.toMap(),
             expenditure = expenditure.toMap(),
+            accountIncome = accountIncome.mapValues { it.value.toMap() },
+            accountExpenditure = accountExpenditure.mapValues { it.value.toMap() },
+            transfersOut = transfersOut.toMap(),
+            transfersIn = transfersIn.toMap(),
+            transferDetails = transferDetails.toList(),
             categoryExpenditure = categoryExpenditure.mapValues { it.value.toMap() },
             accountBalances = accountResults,
         )

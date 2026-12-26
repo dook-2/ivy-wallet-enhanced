@@ -1,6 +1,7 @@
 package com.ivy.wallet.android.notification
 
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -26,6 +27,18 @@ class NotificationService @Inject constructor(
             .setColorized(true)
             .setLights(color, 1000, 200)
             .setAutoCancel(autoCancel)
+
+        // Without a content intent, tapping the notification does nothing.
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launchIntent ->
+            ivyNotification.setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+        }
         return ivyNotification
     }
 

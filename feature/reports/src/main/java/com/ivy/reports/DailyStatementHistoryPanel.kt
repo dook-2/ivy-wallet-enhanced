@@ -123,7 +123,7 @@ private fun StatementDetail(
             MoneyLines(statement.expenditure)
             Text("Account balances", fontWeight = FontWeight.SemiBold)
             statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
-                Text("Account $accountId", fontWeight = FontWeight.Medium)
+                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
                 balances.opening.toSortedMap().forEach { (asset, amount) ->
                     Text("Opening · $asset ${amount.toPlainString()}")
                 }

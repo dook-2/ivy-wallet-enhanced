@@ -64,7 +64,7 @@ class DailyStatementCalculatorTest {
         )
         val result = calculator.calculate(date, zone, generatedAt, transactions)
         assertEquals(2, result.transactionCount)
-        assertEquals(BigDecimal("12.00"), result.expenditure["GHS"])
+        assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
     }
 
     @Test

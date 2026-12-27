@@ -171,6 +171,7 @@ private fun StatementDetail(
             }
             Text("Generated: ${statement.generatedAt}")
             Text("Balances are recalculated from the current transaction ledger.")
+            Text("Loan history uses the current loan principal and dated loan records; historical edits to the principal are not versioned by Ivy.")
         }
     }
 }

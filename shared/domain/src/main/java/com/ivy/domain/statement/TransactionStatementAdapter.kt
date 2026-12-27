@@ -41,6 +41,7 @@ fun Transaction.toStatementTransaction(): StatementTransaction {
             sourceAccountId = account.value,
             sourceAmount = sourceMoney,
             categoryId = category?.value,
+            isPlannedPayment = metadata.recurringRuleId != null,
         )
         is Transfer -> StatementTransaction(
             id = id.value,
@@ -55,6 +56,7 @@ fun Transaction.toStatementTransaction(): StatementTransaction {
                 BigDecimal.valueOf(toValue.amount.value),
             ),
             categoryId = category?.value,
+            isPlannedPayment = metadata.recurringRuleId != null,
         )
     }
 }
@@ -62,7 +64,7 @@ fun Transaction.toStatementTransaction(): StatementTransaction {
 
 /** Planned-payment records are transaction-ledger entries linked to a recurring rule. */
 fun Transaction.toStatementPlannedPayment(): StatementPlannedPayment? {
-    val ruleId = metadata.recurringRuleId ?: return null
+    if (metadata.recurringRuleId == null) return null
     val mappedType = when (this) {
         is Income -> StatementTransactionType.INCOME
         is Expense -> StatementTransactionType.EXPENSE

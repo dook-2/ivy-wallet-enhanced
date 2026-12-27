@@ -256,7 +256,9 @@ class DailyStatementCalculator @Inject constructor() {
             if (loan.createdAt != null && loan.createdAt >= endExclusive) return@mapNotNull null
             val asset = loan.assetCode.trim().uppercase()
             val records = loan.records.filter { it.occurredAt < endExclusive }
-            val total = records.filter { it.type == StatementLoanRecordType.INCREASE }
+            val total = records.filter {
+                it.type == StatementLoanRecordType.INCREASE && !it.interest
+            }
                 .fold(loan.principal) { sum, record ->
                     sum.add(record.convertedAmount ?: record.amount)
                 }

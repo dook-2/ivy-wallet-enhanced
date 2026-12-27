@@ -100,6 +100,13 @@ class DailyStatementCalculatorTest {
                         interest = false,
                         type = StatementLoanRecordType.INCREASE,
                     ),
+                    StatementLoanRecord(
+                        occurredAt = Instant.parse("2026-12-23T11:30:00Z"),
+                        amount = BigDecimal("7.00"),
+                        convertedAmount = BigDecimal("7.00"),
+                        interest = true,
+                        type = StatementLoanRecordType.INCREASE,
+                    ),
                 ),
             ),
             StatementLoan(
@@ -114,7 +121,7 @@ class DailyStatementCalculatorTest {
         val result = calculator.calculate(date, zone, generatedAt, emptyList(), loans = loans)
         assertEquals(BigDecimal("90.00"), result.debtPayable["GHS"])
         assertEquals(BigDecimal("50.00"), result.debtReceivable["USD"])
-        assertEquals(BigDecimal("115.00"), result.debtDetails.first { it.loanId == borrowedId }.principalAndIncreases)
+        assertEquals(BigDecimal("110.00"), result.debtDetails.first { it.loanId == borrowedId }.principalAndIncreases)
         assertEquals(BigDecimal("20.00"), result.debtDetails.first { it.loanId == borrowedId }.principalRepaid)
     }
 

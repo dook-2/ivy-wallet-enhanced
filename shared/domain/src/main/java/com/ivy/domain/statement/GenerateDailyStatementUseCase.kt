@@ -1,6 +1,11 @@
 package com.ivy.domain.statement
 
 import com.ivy.data.db.dao.read.DailyStatementRunDao
+import com.ivy.data.db.dao.read.LoanDao
+import com.ivy.data.db.dao.read.LoanRecordDao
+import com.ivy.data.db.dao.read.SettingsDao
+import com.ivy.data.model.LoanType
+import com.ivy.base.model.LoanRecordType
 import com.ivy.data.db.dao.write.WriteDailyStatementRunDao
 import com.ivy.data.db.entity.DailyStatementRunEntity
 import com.ivy.data.repository.AccountRepository
@@ -27,6 +32,9 @@ class GenerateDailyStatementUseCase @Inject constructor(
     private val calculator: DailyStatementCalculator,
     private val statementRunDao: DailyStatementRunDao,
     private val writeStatementRunDao: WriteDailyStatementRunDao,
+    private val loanDao: LoanDao,
+    private val loanRecordDao: LoanRecordDao,
+    private val settingsDao: SettingsDao,
 ) {
     suspend operator fun invoke(
         date: LocalDate,
@@ -35,9 +43,41 @@ class GenerateDailyStatementUseCase @Inject constructor(
     ): DailyStatement {
         val dateKey = date.toString()
         val zoneKey = zoneId.id
-        val ledger = transactionRepository.findAll().map { it.toStatementTransaction() }
-        val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
+        val transactions = transactionRepository.findAll()
+        val ledger = transactions.map { it.toStatementTransaction() }
+        val plannedPayments = transactions.mapNotNull { it.toStatementPlannedPayment() }
         val accounts = accountRepository.findAll()
+        val accountById = accounts.associateBy { it.id.value }
+        val baseCurrency = settingsDao.findFirst().currency
+        val loanRecordsById = loanRecordDao.findAll().groupBy { it.loanId }
+        val loans = loanDao.findAll().map { loan ->
+            val currency = loan.accountId?.let { accountById[it]?.asset?.code } ?: baseCurrency
+            StatementLoan(
+                id = loan.id,
+                name = loan.name,
+                direction = if (loan.type == LoanType.BORROW) {
+                    StatementDebtDirection.PAYABLE
+                } else {
+                    StatementDebtDirection.RECEIVABLE
+                },
+                assetCode = currency,
+                principal = java.math.BigDecimal.valueOf(loan.amount),
+                records = loanRecordsById[loan.id].orEmpty().map { record ->
+                    StatementLoanRecord(
+                        occurredAt = record.dateTime,
+                        amount = java.math.BigDecimal.valueOf(record.amount),
+                        convertedAmount = record.convertedAmount?.let(java.math.BigDecimal::valueOf),
+                        interest = record.interest,
+                        type = if (record.loanRecordType == LoanRecordType.INCREASE) {
+                            StatementLoanRecordType.INCREASE
+                        } else {
+                            StatementLoanRecordType.DECREASE
+                        },
+                    )
+                },
+            )
+        }
+        val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
         val accountNames = accounts.associate { it.id.value to it.name.value }
         val opening = accounts.associate { account ->
             account.id.value to (
@@ -58,6 +98,8 @@ class GenerateDailyStatementUseCase @Inject constructor(
             generatedAt = initialGeneratedAt,
             transactions = ledger,
             openingBalances = opening,
+            loans = loans,
+            plannedPayments = plannedPayments,
         )
 
         if (existingRun != null) return initialStatement.copy(accountNames = accountNames)
@@ -86,6 +128,8 @@ class GenerateDailyStatementUseCase @Inject constructor(
                 generatedAt = canonicalGeneratedAt,
                 transactions = ledger,
                 openingBalances = opening,
+                loans = loans,
+                plannedPayments = plannedPayments,
             ).copy(accountNames = accountNames)
         }
     }

@@ -68,6 +68,97 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
+    fun calculatesOutstandingBorrowedAndLentBalancesWithoutCountingInterestAsPrincipal() {
+        val borrowedId = UUID.randomUUID()
+        val lentId = UUID.randomUUID()
+        val loans = listOf(
+            StatementLoan(
+                id = borrowedId,
+                name = "Personal loan",
+                direction = StatementDebtDirection.PAYABLE,
+                assetCode = "GHS",
+                principal = BigDecimal("100.00"),
+                records = listOf(
+                    StatementLoanRecord(
+                        occurredAt = Instant.parse("2026-12-23T09:00:00Z"),
+                        amount = BigDecimal("20.00"),
+                        convertedAmount = BigDecimal("20.00"),
+                        interest = false,
+                        type = StatementLoanRecordType.DECREASE,
+                    ),
+                    StatementLoanRecord(
+                        occurredAt = Instant.parse("2026-12-23T10:00:00Z"),
+                        amount = BigDecimal("5.00"),
+                        convertedAmount = BigDecimal("5.00"),
+                        interest = true,
+                        type = StatementLoanRecordType.DECREASE,
+                    ),
+                    StatementLoanRecord(
+                        occurredAt = Instant.parse("2026-12-23T11:00:00Z"),
+                        amount = BigDecimal("10.00"),
+                        convertedAmount = BigDecimal("10.00"),
+                        interest = false,
+                        type = StatementLoanRecordType.INCREASE,
+                    ),
+                ),
+            ),
+            StatementLoan(
+                id = lentId,
+                name = "Money lent",
+                direction = StatementDebtDirection.RECEIVABLE,
+                assetCode = "USD",
+                principal = BigDecimal("50.00"),
+                records = emptyList(),
+            ),
+        )
+        val result = calculator.calculate(date, zone, generatedAt, emptyList(), loans = loans)
+        assertEquals(BigDecimal("90.00"), result.debtPayable["GHS"])
+        assertEquals(BigDecimal("50.00"), result.debtReceivable["USD"])
+        assertEquals(BigDecimal("115.00"), result.debtDetails.first { it.loanId == borrowedId }.principalAndIncreases)
+        assertEquals(BigDecimal("20.00"), result.debtDetails.first { it.loanId == borrowedId }.principalRepaid)
+    }
+
+    @Test
+    fun classifiesPlannedPaymentsAtTheEndOfTheReportingDay() {
+        val payments = listOf(
+            StatementPlannedPayment(
+                UUID.randomUUID(), "Past due", StatementTransactionType.EXPENSE, accountA,
+                money("10.00"), Instant.parse("2026-12-22T10:00:00Z"),
+                StatementPlannedPaymentStatus.UPCOMING,
+            ),
+            StatementPlannedPayment(
+                UUID.randomUUID(), "Due today", StatementTransactionType.EXPENSE, accountA,
+                money("20.00"), Instant.parse("2026-12-23T10:00:00Z"),
+                StatementPlannedPaymentStatus.UPCOMING,
+            ),
+            StatementPlannedPayment(
+                UUID.randomUUID(), "Future", StatementTransactionType.EXPENSE, accountA,
+                money("30.00"), Instant.parse("2026-12-24T10:00:00Z"),
+                StatementPlannedPaymentStatus.UPCOMING,
+            ),
+            StatementPlannedPayment(
+                UUID.randomUUID(), "Paid", StatementTransactionType.EXPENSE, accountA,
+                money("40.00"), Instant.parse("2026-12-22T10:00:00Z"),
+                StatementPlannedPaymentStatus.UPCOMING,
+                completedAt = Instant.parse("2026-12-23T12:00:00Z"),
+            ),
+            StatementPlannedPayment(
+                UUID.randomUUID(), "Paid after day", StatementTransactionType.EXPENSE, accountA,
+                money("50.00"), Instant.parse("2026-12-23T08:00:00Z"),
+                StatementPlannedPaymentStatus.UPCOMING,
+                completedAt = Instant.parse("2026-12-24T01:00:00Z"),
+            ),
+        )
+        val result = calculator.calculate(date, zone, generatedAt, emptyList(), plannedPayments = payments)
+        val statuses = result.plannedPayments.associate { it.title to it.status }
+        assertEquals(StatementPlannedPaymentStatus.OVERDUE, statuses["Past due"])
+        assertEquals(StatementPlannedPaymentStatus.DUE, statuses["Due today"])
+        assertEquals(StatementPlannedPaymentStatus.UPCOMING, statuses["Future"])
+        assertEquals(StatementPlannedPaymentStatus.PAID, statuses["Paid"])
+        assertEquals(StatementPlannedPaymentStatus.DUE, statuses["Paid after day"])
+    }
+
+    @Test
     fun keepsDifferentCurrenciesSeparate() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,

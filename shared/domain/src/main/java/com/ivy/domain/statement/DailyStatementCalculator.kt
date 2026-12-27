@@ -10,6 +10,47 @@ import java.util.UUID
 import javax.inject.Inject
 
 enum class StatementTransactionType { INCOME, EXPENSE, TRANSFER }
+enum class StatementDebtDirection { PAYABLE, RECEIVABLE }
+enum class StatementLoanRecordType { INCREASE, DECREASE }
+enum class StatementPlannedPaymentStatus { UPCOMING, DUE, OVERDUE, PAID }
+
+data class StatementLoanRecord(
+    val occurredAt: Instant,
+    val amount: BigDecimal,
+    val convertedAmount: BigDecimal?,
+    val interest: Boolean,
+    val type: StatementLoanRecordType,
+)
+
+data class StatementLoan(
+    val id: UUID,
+    val name: String,
+    val direction: StatementDebtDirection,
+    val assetCode: String,
+    val principal: BigDecimal,
+    val records: List<StatementLoanRecord>,
+)
+
+data class StatementDebt(
+    val loanId: UUID,
+    val name: String,
+    val direction: StatementDebtDirection,
+    val assetCode: String,
+    val principalAndIncreases: BigDecimal,
+    val principalRepaid: BigDecimal,
+    val outstanding: BigDecimal,
+)
+
+data class StatementPlannedPayment(
+    val transactionId: UUID,
+    val title: String?,
+    val type: StatementTransactionType,
+    val accountId: UUID,
+    val amount: StatementMoney,
+    val dueDate: Instant,
+    val status: StatementPlannedPaymentStatus,
+    val completedAt: Instant? = null,
+)
 
 data class StatementMoney(val assetCode: String, val amount: BigDecimal) {
     init {
@@ -63,6 +104,10 @@ data class DailyStatement(
     val accountBalances: Map<UUID, AccountStatementBalance>,
     /** Human-readable account labels for presentation; never expose UUIDs as names. */
     val accountNames: Map<UUID, String> = emptyMap(),
+    val debtPayable: Map<String, BigDecimal> = emptyMap(),
+    val debtReceivable: Map<String, BigDecimal> = emptyMap(),
+    val debtDetails: List<StatementDebt> = emptyList(),
+    val plannedPayments: List<StatementPlannedPayment> = emptyList(),
 )
 
 /**
@@ -122,6 +167,8 @@ class DailyStatementCalculator @Inject constructor() {
         generatedAt: Instant,
         transactions: Iterable<StatementTransaction>,
         openingBalances: Map<UUID, Map<String, BigDecimal>> = emptyMap(),
+        loans: List<StatementLoan> = emptyList(),
+        plannedPayments: List<StatementPlannedPayment> = emptyList(),
     ): DailyStatement {
         val start = date.atStartOfDay(zoneId).toInstant()
         val endExclusive = date.plusDays(1).atStartOfDay(zoneId).toInstant()
@@ -199,6 +246,38 @@ class DailyStatementCalculator @Inject constructor() {
             }
         }
 
+        val debtPayable = mutableMapOf<String, BigDecimal>()
+        val debtReceivable = mutableMapOf<String, BigDecimal>()
+        val debtDetails = loans.mapNotNull { loan ->
+            val asset = loan.assetCode.trim().uppercase()
+            val records = loan.records.filter { it.occurredAt < endExclusive }
+            val total = records.filter { it.type == StatementLoanRecordType.INCREASE }
+                .fold(loan.principal) { sum, record ->
+                    sum.add(record.convertedAmount ?: record.amount)
+                }
+            val repaid = records.filter {
+                it.type == StatementLoanRecordType.DECREASE && !it.interest
+            }.fold(BigDecimal.ZERO) { sum, record ->
+                sum.add(record.convertedAmount ?: record.amount)
+            }
+            val outstanding = total.subtract(repaid).max(BigDecimal.ZERO)
+            val target = if (loan.direction == StatementDebtDirection.PAYABLE) {
+                debtPayable
+            } else {
+                debtReceivable
+            }
+            target[asset] = (target[asset] ?: BigDecimal.ZERO).add(outstanding)
+            StatementDebt(
+                loanId = loan.id,
+                name = loan.name,
+                direction = loan.direction,
+                assetCode = asset,
+                principalAndIncreases = total,
+                principalRepaid = repaid,
+                outstanding = outstanding,
+            )
+        }.filter { it.outstanding > BigDecimal.ZERO }
+
         val accountIds = openingBalances.keys + movements.keys
         val accountResults = accountIds.associateWith { accountId ->
             val opening = openingBalances[accountId].orEmpty().mapKeys { it.key.trim().uppercase() }
@@ -225,6 +304,19 @@ class DailyStatementCalculator @Inject constructor() {
             transferDetails = transferDetails.toList(),
             categoryExpenditure = categoryExpenditure.mapValues { it.value.toMap() },
             accountBalances = accountResults,
+            debtPayable = debtPayable.toMap(),
+            debtReceivable = debtReceivable.toMap(),
+            debtDetails = debtDetails,
+            plannedPayments = plannedPayments.map { payment ->
+                val status = when {
+                    payment.completedAt != null && payment.completedAt < endExclusive ->
+                        StatementPlannedPaymentStatus.PAID
+                    payment.dueDate < start -> StatementPlannedPaymentStatus.OVERDUE
+                    payment.dueDate < endExclusive -> StatementPlannedPaymentStatus.DUE
+                    else -> StatementPlannedPaymentStatus.UPCOMING
+                }
+                payment.copy(status = status)
+            }.sortedWith(compareBy<StatementPlannedPayment> { it.dueDate }.thenBy { it.title.orEmpty() }),
         )
     }
 }

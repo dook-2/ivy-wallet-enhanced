@@ -141,6 +141,21 @@ private fun StatementDetail(
                 val sent = transfer.sourceAmount
                 Text("$source → $destination · ${sent.assetCode} ${sent.amount.toPlainString()}")
             }
+            Text("Outstanding debts · payable", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.debtPayable)
+            Text("Outstanding debts · receivable", fontWeight = FontWeight.SemiBold)
+            MoneyLines(statement.debtReceivable)
+            statement.debtDetails.forEach { debt ->
+                Text("${debt.name} · ${debt.assetCode} ${debt.outstanding.toPlainString()}")
+            }
+            Text("Planned payments · upcoming, due, overdue and paid", fontWeight = FontWeight.SemiBold)
+            statement.plannedPayments.groupBy { it.status }.toSortedMap().forEach { (status, payments) ->
+                Text(status.name.lowercase().replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Medium)
+                payments.forEach { payment ->
+                    val accountName = statement.accountNames[payment.accountId] ?: "Account name unavailable"
+                    Text("${payment.title ?: "Planned transaction"} · $accountName · ${payment.amount.normalizedAssetCode} ${payment.amount.amount.toPlainString()} · due ${payment.dueDate}")
+                }
+            }
             Text("Account balances", fontWeight = FontWeight.SemiBold)
             statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
                 Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)

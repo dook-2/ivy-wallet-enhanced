@@ -159,6 +159,37 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
+    fun excludesUnpaidPlannedTransactionsFromCashFlowAndAccountBalance() {
+        val plannedId = UUID.randomUUID()
+        val planned = StatementTransaction(
+            id = plannedId,
+            type = StatementTransactionType.EXPENSE,
+            occurredAt = Instant.parse("2026-12-23T09:00:00Z"),
+            settled = false,
+            sourceAccountId = accountA,
+            sourceAmount = money("75.00"),
+            isPlannedPayment = true,
+        )
+        val ordinaryUnsettled = StatementTransaction(
+            id = UUID.randomUUID(),
+            type = StatementTransactionType.EXPENSE,
+            occurredAt = Instant.parse("2026-12-23T10:00:00Z"),
+            settled = false,
+            sourceAccountId = accountA,
+            sourceAmount = money("5.00"),
+        )
+        val result = calculator.calculate(
+            date,
+            zone,
+            generatedAt,
+            listOf(planned, ordinaryUnsettled),
+            openingBalances = mapOf(accountA to mapOf("GHS" to BigDecimal("100.00"))),
+        )
+        assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
+        assertEquals(BigDecimal("95.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
+    }
+
+    @Test
     fun keepsDifferentCurrenciesSeparate() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,

@@ -29,6 +29,7 @@ data class StatementLoan(
     val assetCode: String,
     val principal: BigDecimal,
     val records: List<StatementLoanRecord>,
+    val createdAt: Instant? = null,
 )
 
 data class StatementDebt(
@@ -70,6 +71,7 @@ data class StatementTransaction(
     val destinationAccountId: UUID? = null,
     val destinationAmount: StatementMoney? = null,
     val categoryId: UUID? = null,
+    val isPlannedPayment: Boolean = false,
 )
 
 data class AccountStatementBalance(
@@ -137,6 +139,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
+            if (transaction.isPlannedPayment && !transaction.settled) return@forEach
             if (transaction.occurredAt >= start) return@forEach
             when (transaction.type) {
                 StatementTransactionType.INCOME ->
@@ -195,6 +198,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
+            if (transaction.isPlannedPayment && !transaction.settled) return@forEach
             if (transaction.occurredAt < start || transaction.occurredAt >= endExclusive) {
                 return@forEach
             }
@@ -249,6 +253,7 @@ class DailyStatementCalculator @Inject constructor() {
         val debtPayable = mutableMapOf<String, BigDecimal>()
         val debtReceivable = mutableMapOf<String, BigDecimal>()
         val debtDetails = loans.mapNotNull { loan ->
+            if (loan.createdAt != null && loan.createdAt >= endExclusive) return@mapNotNull null
             val asset = loan.assetCode.trim().uppercase()
             val records = loan.records.filter { it.occurredAt < endExclusive }
             val total = records.filter { it.type == StatementLoanRecordType.INCREASE }

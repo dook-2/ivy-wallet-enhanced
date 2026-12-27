@@ -62,6 +62,7 @@ class GenerateDailyStatementUseCase @Inject constructor(
                 },
                 assetCode = currency,
                 principal = java.math.BigDecimal.valueOf(loan.amount),
+                createdAt = loan.dateTime?.atZone(zoneId)?.toInstant(),
                 records = loanRecordsById[loan.id].orEmpty().map { record ->
                     StatementLoanRecord(
                         occurredAt = record.dateTime,

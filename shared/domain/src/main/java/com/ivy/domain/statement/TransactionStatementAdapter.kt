@@ -31,6 +31,7 @@ fun Transaction.toStatementTransaction(): StatementTransaction {
             sourceAccountId = account.value,
             sourceAmount = sourceMoney,
             categoryId = category?.value,
+            isPlannedPayment = metadata.recurringRuleId != null,
         )
         is Expense -> StatementTransaction(
             id = id.value,

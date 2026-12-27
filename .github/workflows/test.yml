@@ -44,7 +44,7 @@ jobs:
                 "client_info": {
                   "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef",
                   "android_client_info": {
-                    "package_name": "com.ivy.wallet"
+                    "package_name": "com.ivy.wallet.debug"
                   }
                 },
                 "api_key": [

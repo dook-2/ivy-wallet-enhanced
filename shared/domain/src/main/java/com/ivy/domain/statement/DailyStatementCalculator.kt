@@ -165,6 +165,7 @@ class DailyStatementCalculator @Inject constructor() {
         return balances.mapValues { (_, values) -> values.toMap() }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     fun calculate(
         date: LocalDate,
         zoneId: ZoneId,

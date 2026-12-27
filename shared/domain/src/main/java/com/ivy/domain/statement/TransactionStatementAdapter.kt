@@ -61,7 +61,6 @@ fun Transaction.toStatementTransaction(): StatementTransaction {
     }
 }
 
-
 /** Planned-payment records are transaction-ledger entries linked to a recurring rule. */
 fun Transaction.toStatementPlannedPayment(): StatementPlannedPayment? {
     if (metadata.recurringRuleId == null) return null

@@ -153,7 +153,11 @@ private fun StatementDetail(
                 Text(status.name.lowercase().replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Medium)
                 payments.forEach { payment ->
                     val accountName = statement.accountNames[payment.accountId] ?: "Account name unavailable"
-                    Text("${payment.title ?: "Planned transaction"} · $accountName · ${payment.amount.normalizedAssetCode} ${payment.amount.amount.toPlainString()} · due ${payment.dueDate}")
+                    Text(
+                    "${payment.title ?: "Planned transaction"} · $accountName · " +
+                        "${payment.amount.normalizedAssetCode} ${payment.amount.amount.toPlainString()} · " +
+                        "due ${payment.dueDate}",
+                )
                 }
             }
             Text("Account balances", fontWeight = FontWeight.SemiBold)

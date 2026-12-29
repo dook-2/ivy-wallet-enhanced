@@ -25,13 +25,6 @@ jobs:
       - name: Lint (release)
         run: ./gradlew lintRelease
 
-      - name: Upload Lint Release report to GitHub
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lint-release-report.html
-          path: build/reports/lint/lint.html
-
       - name: Fail if lint errors are found
         run: |
           # Check if the lint XML report contains any error issues

@@ -25,9 +25,31 @@ jobs:
       - name: Lint (release)
         run: ./gradlew lintRelease
 
+      - name: Report lint errors
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("build/reports/lint/lint.xml")
+          if not report.exists():
+              print("Lint XML report was not generated.")
+              raise SystemExit(0)
+          root = ET.parse(report).getroot()
+          errors = [issue for issue in root.iter("issue") if issue.get("severity") == "Error"]
+          for issue in errors:
+              location = issue.find("location")
+              if location is None:
+                  where = "unknown location"
+              else:
+                  where = f"{location.get('file', 'unknown file')}:{location.get('line', '?')}"
+              print(f"{issue.get('id', 'Unknown')}: {where}: {issue.get('message', '')}")
+          print(f"Lint error count: {len(errors)}")
+          PY
+
       - name: Fail if lint errors are found
         run: |
-          # Check if the lint XML report contains any error issues
           if grep -q 'severity="Error"' build/reports/lint/lint.xml; then
             echo "Lint errors found. Failing the build."
             exit 1

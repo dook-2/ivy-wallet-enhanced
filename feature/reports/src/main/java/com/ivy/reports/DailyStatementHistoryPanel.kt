@@ -1,45 +1,47 @@
 package com.ivy.reports
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivy.data.db.entity.DailyStatementRunEntity
 import com.ivy.domain.statement.DailyStatement
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.Red
 import java.text.DecimalFormat
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
-import java.math.BigDecimal
+
+private const val INITIAL_HISTORY_LIMIT = 3
 
 @Composable
 fun DailyStatementHistoryPanel(
@@ -72,10 +74,10 @@ fun DailyStatementHistoryPanel(
         if (model.runs.isEmpty()) {
             Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
-            model.runs.take(if (showAll) model.runs.size else 3).forEach { run ->
+            model.runs.take(if (showAll) model.runs.size else INITIAL_HISTORY_LIMIT).forEach { run ->
                 HistoryRow(run) { model.openStatement(run) }
             }
-            if (model.runs.size > 3) {
+            if (model.runs.size > INITIAL_HISTORY_LIMIT) {
                 TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Show less" else "Show all ${model.runs.size}")
                 }
@@ -98,7 +100,10 @@ private fun Muted(text: String) {
 }
 
 @Composable
-private fun Section(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier.fillMaxWidth().clip(UI.shapes.r4).background(UI.colors.medium).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -114,10 +119,10 @@ private fun Line(label: String, value: String, color: Color = UI.colors.pureInve
     }
 }
 
-private fun money(asset: String, amount: BigDecimal) =
+private fun money(asset: String, amount: BigDecimal): String =
     "$asset ${DecimalFormat("#,##0.00").format(amount)}"
 
-private fun Map<String, BigDecimal>.text() =
+private fun Map<String, BigDecimal>.text(): String =
     if (isEmpty()) "—" else toSortedMap().entries.joinToString("\n") { money(it.key, it.value) }
 
 @Composable
@@ -139,7 +144,12 @@ private fun HistoryRow(run: DailyStatementRunEntity, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Stat(title: String, value: String, color: Color, modifier: Modifier) {
+private fun Stat(
+    title: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     Section(modifier) {
         Muted(title)
         Text(value, style = UI.typo.nB1.style(color = color, fontWeight = FontWeight.ExtraBold))
@@ -203,7 +213,10 @@ private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
                 }
             }
         }
-        Muted("Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}. " +
-            "Balances are recalculated from your current ledger. Edits to a loan’s principal are not versioned.")
+        Muted(
+            "Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}. " +
+                "Balances are recalculated from your current ledger. " +
+                "Edits to a loan’s principal are not versioned.",
+        )
     }
 }

@@ -142,12 +142,6 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
 
-        if (showDailyStatementPanel) {
-            item {
-                DailyStatementHistoryPanel()
-            }
-        }
-
         item {
             Text(
                 modifier = Modifier.padding(
@@ -223,6 +217,12 @@ private fun BoxWithConstraintsScope.UI(
                 }
             } else {
                 Spacer(Modifier.height(32.dp))
+            }
+
+            ReportInsights(state)
+
+            if (showDailyStatementPanel) {
+                DailyStatementHistoryPanel()
             }
 
             TransactionsDividerLine(

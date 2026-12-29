@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,6 +17,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivy.data.db.entity.DailyStatementRunEntity
 import com.ivy.domain.statement.DailyStatement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.ivy.design.l0_system.UI
+import com.ivy.design.l0_system.style
+import com.ivy.wallet.ui.theme.Gray
+import com.ivy.wallet.ui.theme.Green
+import com.ivy.wallet.ui.theme.Red
+import java.text.DecimalFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
 import java.math.BigDecimal
 
 @Composable
@@ -31,166 +51,159 @@ fun DailyStatementHistoryPanel(
     if (LocalInspectionMode.current) return
     val model = historyViewModel ?: viewModel()
 
+    var showAll by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         model.loadHistory()
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Daily statements", fontWeight = FontWeight.Bold)
-            TextButton(
-                onClick = { model.generatePreviousDay() },
-                enabled = !model.loading,
-            ) {
-                Text("Generate yesterday")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Label("Daily statements", Modifier.weight(1f))
+            TextButton(onClick = model::generatePreviousDay, enabled = !model.loading) {
+                Text(if (model.loading) "Working…" else "+ Yesterday")
             }
         }
-
-        model.error?.let { message ->
-            Text(message)
-        }
-
-        model.selectedStatement?.let { statement ->
-            StatementDetail(
-                statement = statement,
-                onClose = model::clearSelection,
-            )
-        }
-
+        model.error?.let { Text(it, style = UI.typo.c.style(color = Red)) }
+        model.selectedStatement?.let { StatementDetail(it, model::clearSelection) }
         if (model.runs.isEmpty()) {
-            Text("No statements generated yet.")
+            Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
-            model.runs.forEach { run ->
-                StatementHistoryRow(
-                    run = run,
-                    onClick = { model.openStatement(run) },
-                )
+            model.runs.take(if (showAll) model.runs.size else 3).forEach { run ->
+                HistoryRow(run) { model.openStatement(run) }
+            }
+            if (model.runs.size > 3) {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Show less" else "Show all ${model.runs.size}")
+                }
             }
         }
     }
 }
 
+private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
+private val shortTime = DateTimeFormatter.ofPattern("d MMM, HH:mm")
+
 @Composable
-private fun StatementHistoryRow(
-    run: DailyStatementRunEntity,
-    onClick: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+private fun Label(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold))
+}
+
+@Composable
+private fun Muted(text: String) {
+    Text(text, style = UI.typo.c.style(color = Gray))
+}
+
+@Composable
+private fun Section(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(UI.shapes.r4).background(UI.colors.medium).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun Line(label: String, value: String, color: Color = UI.colors.pureInverse) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = UI.typo.b2.style())
+        Text(value, style = UI.typo.nB2.style(color = color, fontWeight = FontWeight.Bold))
+    }
+}
+
+private fun money(asset: String, amount: BigDecimal) =
+    "$asset ${DecimalFormat("#,##0.00").format(amount)}"
+
+private fun Map<String, BigDecimal>.text() =
+    if (isEmpty()) "—" else toSortedMap().entries.joinToString("\n") { money(it.key, it.value) }
+
+@Composable
+private fun HistoryRow(run: DailyStatementRunEntity, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(UI.shapes.r4).background(UI.colors.medium)
+            .clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(run.statementDate, fontWeight = FontWeight.Medium)
-                Text(run.zoneId)
-            }
-            Text("View")
-        }
-    }
-}
-
-@Composable
-private fun StatementDetail(
-    statement: DailyStatement,
-    onClose: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(statement.date.toString(), fontWeight = FontWeight.Bold)
-                TextButton(onClick = onClose) { Text("Close") }
-            }
-            Text("Period: ${statement.periodStart} – ${statement.periodEndExclusive}")
-            Text("Transactions: ${statement.transactionCount}")
-            HorizontalDivider()
-            Text("Income · total", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.income)
-            Text("Income · per account", fontWeight = FontWeight.Medium)
-            statement.accountIncome.toSortedMap(compareBy { it.toString() }).forEach { (accountId, amounts) ->
-                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
-                MoneyLines(amounts)
-            }
-            Text("Expenses · total", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.expenditure)
-            Text("Expenses · per account", fontWeight = FontWeight.Medium)
-            statement.accountExpenditure.toSortedMap(compareBy { it.toString() }).forEach { (accountId, amounts) ->
-                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
-                MoneyLines(amounts)
-            }
-            Text("Transfers · sent", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.transfersOut)
-            Text("Transfers · received", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.transfersIn)
-            statement.transferDetails.forEach { transfer ->
-                val source = statement.accountNames[transfer.sourceAccountId] ?: "Account name unavailable"
-                val destination = statement.accountNames[transfer.destinationAccountId] ?: "Account name unavailable"
-                val sent = transfer.sourceAmount
-                Text("$source → $destination · ${sent.assetCode} ${sent.amount.toPlainString()}")
-            }
-            Text("Outstanding debts · payable", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.debtPayable)
-            Text("Outstanding debts · receivable", fontWeight = FontWeight.SemiBold)
-            MoneyLines(statement.debtReceivable)
-            statement.debtDetails.forEach { debt ->
-                Text("${debt.name} · ${debt.assetCode} ${debt.outstanding.toPlainString()}")
-            }
-            Text("Planned payments · upcoming, due, overdue and paid", fontWeight = FontWeight.SemiBold)
-            statement.plannedPayments.groupBy { it.status }.toSortedMap().forEach { (status, payments) ->
-                Text(status.name.lowercase().replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Medium)
-                payments.forEach { payment ->
-                    val accountName = statement.accountNames[payment.accountId] ?: "Account name unavailable"
-                    Text(
-                    "${payment.title ?: "Planned transaction"} · $accountName · " +
-                        "${payment.amount.normalizedAssetCode} ${payment.amount.amount.toPlainString()} · " +
-                        "due ${payment.dueDate}",
-                )
-                }
-            }
-            Text("Account balances", fontWeight = FontWeight.SemiBold)
-            statement.accountBalances.entries.sortedBy { it.key.toString() }.forEach { (accountId, balances) ->
-                Text(statement.accountNames[accountId] ?: "Account name unavailable", fontWeight = FontWeight.Medium)
-                balances.opening.toSortedMap().forEach { (asset, amount) ->
-                    Text("Opening · $asset ${amount.toPlainString()}")
-                }
-                balances.movement.toSortedMap().forEach { (asset, amount) ->
-                    Text("Movement · $asset ${amount.toPlainString()}")
-                }
-                balances.closing.toSortedMap().forEach { (asset, amount) ->
-                    Text("Closing · $asset ${amount.toPlainString()}")
-                }
-            }
-            Text("Generated: ${statement.generatedAt}")
-            Text("Balances are recalculated from the current transaction ledger.")
+        Column(Modifier.weight(1f)) {
             Text(
-                "Loan history uses the current loan principal and dated loan records; " +
-                    "historical edits to the principal are not versioned by Ivy.",
+                LocalDate.parse(run.statementDate).format(dayFormat),
+                style = UI.typo.b2.style(fontWeight = FontWeight.Bold),
             )
+            Muted(run.zoneId)
         }
+        Text("›", style = UI.typo.h2.style(color = Gray))
     }
 }
 
 @Composable
-@Suppress("UnstableCollections")
-private fun MoneyLines(values: Map<String, BigDecimal>) {
-    if (values.isEmpty()) {
-        Text("—")
-    } else {
-        values.toSortedMap().forEach { (asset, amount) ->
-            Text("$asset ${amount.toPlainString()}")
+private fun Stat(title: String, value: String, color: Color, modifier: Modifier) {
+    Section(modifier) {
+        Muted(title)
+        Text(value, style = UI.typo.nB1.style(color = color, fontWeight = FontWeight.ExtraBold))
+    }
+}
+
+@Composable
+private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
+    fun name(id: UUID) = statement.accountNames[id] ?: "Unknown account"
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(statement.date.format(dayFormat))
+                Muted("${statement.transactionCount} transactions")
+            }
+            TextButton(onClick = onClose) { Text("Close") }
         }
+        Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+            Stat("Money in", statement.income.text(), Green, Modifier.weight(1f).fillMaxHeight())
+            Stat("Money out", statement.expenditure.text(), Red, Modifier.weight(1f).fillMaxHeight())
+        }
+        if (statement.accountBalances.isNotEmpty()) {
+            Section {
+                Label("Accounts")
+                statement.accountBalances.entries.sortedBy { name(it.key) }.forEach { (id, balance) ->
+                    Line(name(id), balance.closing.text())
+                    Muted("Opened ${balance.opening.text()}  ·  Change ${balance.movement.text()}")
+                    statement.accountIncome[id]?.let { Line("  In", it.text(), Green) }
+                    statement.accountExpenditure[id]?.let { Line("  Out", it.text(), Red) }
+                }
+            }
+        }
+        if (statement.transferDetails.isNotEmpty()) {
+            Section {
+                Label("Transfers")
+                statement.transferDetails.forEach {
+                    val sent = money(it.sourceAmount.assetCode, it.sourceAmount.amount)
+                    val got = money(it.destinationAmount.assetCode, it.destinationAmount.amount)
+                    Line(
+                        "${name(it.sourceAccountId)} → ${name(it.destinationAccountId)}",
+                        if (sent == got) sent else "$sent\n→ $got",
+                    )
+                }
+            }
+        }
+        if (statement.debtDetails.isNotEmpty()) {
+            Section {
+                Label("Outstanding debts")
+                Line("You owe", statement.debtPayable.text(), Red)
+                Line("Owed to you", statement.debtReceivable.text(), Green)
+                statement.debtDetails.forEach { Line(it.name, money(it.assetCode, it.outstanding)) }
+            }
+        }
+        if (statement.plannedPayments.isNotEmpty()) {
+            Section {
+                Label("Planned payments")
+                statement.plannedPayments.sortedBy { it.dueDate }.forEach {
+                    Line(it.title ?: "Planned transaction", money(it.amount.normalizedAssetCode, it.amount.amount))
+                    val due = it.dueDate.atZone(ZoneId.of(statement.zoneId)).format(shortTime)
+                    Muted("${it.status.name.lowercase().replaceFirstChar(Char::uppercase)} · ${name(it.accountId)} · due $due")
+                }
+            }
+        }
+        Muted("Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}. " +
+            "Balances are recalculated from your current ledger. Edits to a loan’s principal are not versioned.")
     }
 }

@@ -164,11 +164,11 @@ This document records the agreed product scope. It is not evidence that the feat
 
 V1 uses portable, passphrase-protected backup files. Backup files are created on demand and restored manually; this is not live cloud synchronization.
 
-- Export creates an `.ivybackup` file. The existing Ivy backup serializer and ZIP archive format are retained inside the encrypted envelope for data compatibility.
-- The user enters and confirms a passphrase of at least 12 characters. The app does not store the passphrase and cannot recover it.
+- Export creates an unencrypted `.zip` backup. Previously created `.ivybackup` files can still be restored with their passphrase.
+- Legacy encrypted files: the passphrase was at least 12 characters. The app does not store the passphrase and cannot recover it.
 - Encryption uses AES-256-GCM with a 128-bit authentication tag, a fresh 16-byte random salt, and a fresh 12-byte nonce for every backup.
 - The encryption key is derived with PBKDF2-HMAC-SHA-256 using 600,000 iterations. The format header is authenticated as GCM additional authenticated data.
 - Restore decrypts to a private temporary archive and passes it to the existing Ivy importer only after GCM authentication succeeds. A wrong passphrase or modified ciphertext must not reach the importer.
 - Temporary plaintext archives are created in the app's private no-backup directory and deleted after success or failure. Deletion is not represented as guaranteed physical secure erasure on flash storage.
-- Existing unencrypted `.zip` and legacy JSON imports remain supported for backward compatibility. New exports use the encrypted format.
+- Existing unencrypted `.zip` and legacy JSON imports remain supported for backward compatibility. New exports are unencrypted ZIP files.
 - The encrypted file can be moved between devices, but restoring it requires the exact passphrase. Users should store that passphrase separately from the backup file.

@@ -39,6 +39,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
 import javax.inject.Inject
@@ -72,7 +73,8 @@ class BackupDataUseCase @Inject constructor(
     private val tagsReader: TagDao,
     private val tagAssociationReader: TagAssociationDao,
     private val tagsWriter: WriteTagDao,
-    private val tagAssociationWriter: WriteTagAssociationDao
+    private val tagAssociationWriter: WriteTagAssociationDao,
+    private val backupTransactionRunner: BackupTransactionRunner
 ) {
     suspend fun exportToFile(
         zipFileUri: Uri
@@ -81,6 +83,20 @@ class BackupDataUseCase @Inject constructor(
         val file = createJsonDataFile(jsonString)
         zip(context = context, zipFileUri, listOf(file))
         clearCacheDir()
+    }
+
+    /**
+     * Exports to an app-private staging file without routing a file:// URI
+     * through ContentResolver.
+     */
+    suspend fun exportToFile(zipFile: File) {
+        val jsonString = generateJsonBackup()
+        val jsonFile = createJsonDataFile(jsonString)
+        try {
+            zip(zipFile, listOf(jsonFile))
+        } finally {
+            jsonFile.delete()
+        }
     }
 
     private fun createJsonDataFile(jsonString: String): File {
@@ -146,7 +162,8 @@ class BackupDataUseCase @Inject constructor(
 
     suspend fun importBackupFile(
         backupFileUri: Uri,
-        onProgress: suspend (progressPercent: Double) -> Unit
+        onProgress: suspend (progressPercent: Double) -> Unit,
+        failOnError: Boolean = false,
     ): ImportResult = withContext(dispatchersProvider.io) {
         return@withContext try {
             val jsonString = try {
@@ -157,7 +174,35 @@ class BackupDataUseCase @Inject constructor(
 
             importJson(jsonString, onProgress, clearCacheDir = true)
         } catch (e: Exception) {
-            Timber.e("Import error: $e")
+            Timber.e(e, "Import error")
+            if (failOnError) throw e
+            ImportResult(
+                rowsFound = 0,
+                transactionsImported = 0,
+                accountsImported = 0,
+                categoriesImported = 0,
+                failedRows = persistentListOf()
+            )
+        } finally {
+            dataObserver.post(DataWriteEvent.AllDataChange)
+        }
+    }
+
+    /**
+     * File-based import path used for decrypted, app-private staging archives.
+     * Avoids routing a file:// URI through ContentResolver.
+     */
+    suspend fun importBackupFile(
+        backupFile: File,
+        onProgress: suspend (progressPercent: Double) -> Unit,
+        failOnError: Boolean = false,
+    ): ImportResult = withContext(dispatchersProvider.io) {
+        try {
+            val jsonString = extractAndReadBackupZip(backupFile, onProgress) ?: ""
+            importJson(jsonString, onProgress, clearCacheDir = false)
+        } catch (exception: Exception) {
+            Timber.e(exception, "File-based backup import error")
+            if (failOnError) throw exception
             ImportResult(
                 rowsFound = 0,
                 transactionsImported = 0,
@@ -171,33 +216,55 @@ class BackupDataUseCase @Inject constructor(
     }
 
     private suspend fun extractAndReadBackupZip(
+        backupFile: File,
+        onProgress: suspend (progressPercent: Double) -> Unit
+    ): String? {
+        val cacheFolderPath = File.createTempFile("ivy-restore-", "", context.cacheDir).apply {
+            delete()
+            mkdirs()
+        }
+        try {
+            unzip(FileInputStream(backupFile), cacheFolderPath)
+            val filesArray = cacheFolderPath.listFiles()
+            onProgress(0.05)
+            if (filesArray == null || filesArray.isEmpty()) {
+                error("Couldn't unzip")
+            }
+            val filesList = filesArray.toList().filter { hasJsonExtension(it) }
+            onProgress(0.1)
+            if (filesList.size != 1) {
+                error("Didn't unzip exactly one file.")
+            }
+            return filesList[0].readText(Charsets.UTF_16)
+        } finally {
+            cacheFolderPath.deleteRecursively()
+        }
+    }
+
+    private suspend fun extractAndReadBackupZip(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): String? {
-        val folderName = "backup" + System.currentTimeMillis()
-        val cacheFolderPath = File(context.cacheDir, folderName)
-
-        unzip(context, backupFileUri, cacheFolderPath)
-
-        val filesArray = cacheFolderPath.listFiles()
-
-        onProgress(0.05)
-
-        if (filesArray == null || filesArray.isEmpty()) {
-            error("Couldn't unzip")
+        val cacheFolderPath = File.createTempFile("ivy-restore-", "", context.cacheDir).apply {
+            delete()
+            mkdirs()
         }
-
-        val filesList = filesArray.toList().filter {
-            hasJsonExtension(it)
+        try {
+            unzip(context, backupFileUri, cacheFolderPath)
+            val filesArray = cacheFolderPath.listFiles()
+            onProgress(0.05)
+            if (filesArray == null || filesArray.isEmpty()) {
+                error("Couldn't unzip")
+            }
+            val filesList = filesArray.toList().filter { hasJsonExtension(it) }
+            onProgress(0.1)
+            if (filesList.size != 1) {
+                error("Didn't unzip exactly one file.")
+            }
+            return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+        } finally {
+            cacheFolderPath.deleteRecursively()
         }
-
-        onProgress(0.1)
-
-        if (filesList.size != 1) {
-            error("Didn't unzip exactly one file.")
-        }
-
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
     }
 
     suspend fun importJson(
@@ -212,6 +279,7 @@ class BackupDataUseCase @Inject constructor(
 
         onProgress(0.4)
         insertDataToDb(completeData = ivyWalletCompleteData, onProgress = onProgress)
+        restoreSharedPreferences(ivyWalletCompleteData.sharedPrefs)
         onProgress(1.0)
 
         if (clearCacheDir) {
@@ -246,75 +314,71 @@ class BackupDataUseCase @Inject constructor(
         onProgress: suspend (progressPercent: Double) -> Unit = {}
     ) {
         withContext(dispatchersProvider.io) {
-            transactionWriter.saveMany(completeData.transactions)
-            onProgress(0.6)
+            backupTransactionRunner.runInTransaction {
+                transactionWriter.saveMany(completeData.transactions)
+                onProgress(0.6)
 
-            val accounts = async {
-                val domainAccounts = with(accountMapper) {
-                    completeData.accounts.mapNotNull { entity ->
-                        entity.toDomain().getOrNull()
+                val accounts = async {
+                    val domainAccounts = with(accountMapper) {
+                        completeData.accounts.mapNotNull { entity ->
+                            entity.toDomain().getOrNull()
+                        }
                     }
+                    accountRepository.saveMany(domainAccounts)
                 }
-                accountRepository.saveMany(domainAccounts)
+                val budgets = async { budgetWriter.saveMany(completeData.budgets) }
+                val categories = async { categoryWriter.saveMany(completeData.categories) }
+                accounts.await()
+                budgets.await()
+                categories.await()
+
+                onProgress(0.7)
+
+                val loans = async { loanWriter.saveMany(completeData.loans) }
+                val loanRecords = async { loanRecordWriter.saveMany(completeData.loanRecords) }
+
+                loans.await()
+                loanRecords.await()
+
+                onProgress(0.8)
+
+                val tags = async { tagsWriter.save(completeData.tags) }
+                val tagAssociations = async { tagAssociationWriter.save(completeData.tagAssociations) }
+
+                val plannedPayments =
+                    async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
+                val settings = async {
+                    settingsWriter.deleteAll()
+                    settingsWriter.saveMany(completeData.settings)
+                }
+
+                plannedPayments.await()
+                settings.await()
+                tags.await()
+                tagAssociations.await()
+
+                onProgress(0.9)
             }
-            val budgets = async { budgetWriter.saveMany(completeData.budgets) }
-            val categories =
-                async { categoryWriter.saveMany(completeData.categories) }
-            accounts.await()
-            budgets.await()
-            categories.await()
-
-            onProgress(0.7)
-
-            val loans = async { loanWriter.saveMany(completeData.loans) }
-            val loanRecords =
-                async { loanRecordWriter.saveMany(completeData.loanRecords) }
-
-            loans.await()
-            loanRecords.await()
-
-            onProgress(0.8)
-
-            val tags = async { tagsWriter.save(completeData.tags) }
-            val tagAssociations = async { tagAssociationWriter.save(completeData.tagAssociations) }
-
-            val plannedPayments =
-                async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
-            val settings = async {
-                settingsWriter.deleteAll()
-                settingsWriter.saveMany(completeData.settings)
-            }
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.SHOW_NOTIFICATIONS,
-                (completeData.sharedPrefs[SharedPrefs.SHOW_NOTIFICATIONS] ?: "true").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.APP_LOCK_ENABLED,
-                (completeData.sharedPrefs[SharedPrefs.APP_LOCK_ENABLED] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.HIDE_CURRENT_BALANCE,
-                (completeData.sharedPrefs[SharedPrefs.HIDE_CURRENT_BALANCE] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
-                (
-                        completeData.sharedPrefs[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE]
-                            ?: "false"
-                        ).toBoolean()
-            )
-
-            plannedPayments.await()
-            settings.await()
-            tags.await()
-            tagAssociations.await()
-
-            onProgress(0.9)
         }
+    }
+
+    private fun restoreSharedPreferences(values: Map<String, String>) {
+        sharedPrefs.putBoolean(
+            SharedPrefs.SHOW_NOTIFICATIONS,
+            (values[SharedPrefs.SHOW_NOTIFICATIONS] ?: "true").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.APP_LOCK_ENABLED,
+            (values[SharedPrefs.APP_LOCK_ENABLED] ?: "false").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.HIDE_CURRENT_BALANCE,
+            (values[SharedPrefs.HIDE_CURRENT_BALANCE] ?: "false").toBoolean()
+        )
+        sharedPrefs.putBoolean(
+            SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
+            (values[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE] ?: "false").toBoolean()
+        )
     }
 
     /** This is used to replace account & category Ids in backup data with existing Ids

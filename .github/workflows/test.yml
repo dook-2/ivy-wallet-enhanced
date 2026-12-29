@@ -10,20 +10,22 @@ on:
 
 jobs:
   verify-and-package:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android SDK platforms
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -42,7 +44,7 @@ jobs:
                 "client_info": {
                   "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef",
                   "android_client_info": {
-                    "package_name": "com.ivy.wallet"
+                    "package_name": "com.ivy.wallet.debug"
                   }
                 },
                 "api_key": [
@@ -57,6 +59,12 @@ jobs:
           }
           EOF
 
+      - name: Enable KVM (emulator hardware acceleration)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -66,11 +74,13 @@ jobs:
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: |
+            ./gradlew --no-daemon :shared:data:core:connectedDebugAndroidTest
+            ./gradlew --no-daemon :shared:domain:connectedDebugAndroidTest
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug

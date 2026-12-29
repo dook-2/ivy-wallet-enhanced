@@ -1,7 +1,14 @@
 package com.ivy.reports
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,6 +23,10 @@ import com.ivy.wallet.ui.theme.Gray
 import java.text.DecimalFormat
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+
+private const val MAX_CATEGORY_COUNT = 5
+private const val PERCENT_MULTIPLIER = 100
+private const val PROGRESS_HEIGHT_DP = 8
 
 /** Spending insights for the filtered report. Only base-currency accounts, so currencies never mix. */
 @Composable
@@ -45,7 +56,7 @@ internal fun ReportInsights(state: ReportScreenState) {
     ) {
         Text("Spending insights", style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold))
         if (state.income > 0) {
-            val kept = (state.income - state.expenses) / state.income * 100
+            val kept = (state.income - state.expenses) / state.income * PERCENT_MULTIPLIER
             Fact("Savings rate", "${kept.toInt()}%")
         }
         Fact("Average per day", money(total / days))
@@ -53,11 +64,11 @@ internal fun ReportInsights(state: ReportScreenState) {
         Fact("Largest: ${largest.title ?: "Untitled"}", money(largest.amount.toDouble()))
 
         Text("Top categories", style = UI.typo.b2.style(fontWeight = FontWeight.Bold))
-        byCategory.take(5).forEach { (id, amount) ->
+        byCategory.take(MAX_CATEGORY_COUNT).forEach { (id, amount) ->
             val category = state.categories.firstOrNull { it.id.value == id }
             val share = if (total > 0) (amount / total).toFloat() else 0f
             Fact("${category?.name?.value ?: "Unspecified"} · ${(share * 100).toInt()}%", money(amount))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(UI.shapes.rFull).background(UI.colors.pure)) {
+            Box(Modifier.fillMaxWidth().height(PROGRESS_HEIGHT_DP.dp).clip(UI.shapes.rFull).background(UI.colors.pure)) {
                 Box(
                     Modifier.fillMaxWidth(share).fillMaxHeight()
                         .background(category?.let { Color(it.color.value) } ?: Gray)

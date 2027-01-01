@@ -41,7 +41,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private const val INITIAL_HISTORY_LIMIT = 3
+private const val InitialHistoryLimit = 3
 
 @Composable
 fun DailyStatementHistoryPanel(
@@ -74,10 +74,10 @@ fun DailyStatementHistoryPanel(
         if (model.runs.isEmpty()) {
             Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
-            model.runs.take(if (showAll) model.runs.size else INITIAL_HISTORY_LIMIT).forEach { run ->
+            model.runs.take(if (showAll) model.runs.size else InitialHistoryLimit).forEach { run ->
                 HistoryRow(run) { model.openStatement(run) }
             }
-            if (model.runs.size > INITIAL_HISTORY_LIMIT) {
+            if (model.runs.size > InitialHistoryLimit) {
                 TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Show less" else "Show all ${model.runs.size}")
                 }

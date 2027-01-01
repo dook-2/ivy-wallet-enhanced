@@ -110,13 +110,18 @@ data class DailyStatement(
     val debtReceivable: Map<String, BigDecimal> = emptyMap(),
     val debtDetails: List<StatementDebt> = emptyList(),
     val plannedPayments: List<StatementPlannedPayment> = emptyList(),
+    /** Malformed transfers excluded from this statement day's totals. */
+    val skippedCount: Int = 0,
 )
+
+private fun StatementTransaction.isBrokenTransfer() =
+    type == StatementTransactionType.TRANSFER &&
+        (destinationAccountId == null || destinationAccountId == sourceAccountId || destinationAmount == null)
 
 /**
  * Pure calculation. Opening balances must be supplied by the caller as at the
  * start of the period. Assets are kept separate and are never implicitly FX-converted.
- * Ordinary unsettled transactions are included to match Ivy's ledger. Unpaid
- * recurring-rule transactions are obligations, so they are excluded until settled.
+ * Like Ivy's account balances, only settled (paid) transactions count.
  */
 class DailyStatementCalculator @Inject constructor() {
     /**
@@ -140,7 +145,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
-            if (transaction.isPlannedPayment && !transaction.settled) return@forEach
+            if (!transaction.settled || transaction.isBrokenTransfer()) return@forEach
             if (transaction.occurredAt >= start) return@forEach
             when (transaction.type) {
                 StatementTransactionType.INCOME ->
@@ -200,7 +205,7 @@ class DailyStatementCalculator @Inject constructor() {
         }
 
         transactions.forEach { transaction ->
-            if (transaction.isPlannedPayment && !transaction.settled) return@forEach
+            if (!transaction.settled || transaction.isBrokenTransfer()) return@forEach
             if (transaction.occurredAt < start || transaction.occurredAt >= endExclusive) {
                 return@forEach
             }
@@ -316,7 +321,12 @@ class DailyStatementCalculator @Inject constructor() {
             debtPayable = debtPayable.toMap(),
             debtReceivable = debtReceivable.toMap(),
             debtDetails = debtDetails,
-            plannedPayments = plannedPayments.map { payment ->
+            skippedCount = transactions.count {
+                it.settled && it.occurredAt >= start && it.occurredAt < endExclusive && it.isBrokenTransfer()
+            },
+            // Payments completed before this day belong to earlier statements.
+            plannedPayments = plannedPayments.filter { it.completedAt?.let { done -> done >= start } ?: true }
+                .map { payment ->
                 val status = when {
                     payment.completedAt != null && payment.completedAt < endExclusive ->
                         StatementPlannedPaymentStatus.PAID

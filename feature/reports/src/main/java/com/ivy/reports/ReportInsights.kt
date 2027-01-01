@@ -24,9 +24,9 @@ import com.ivy.wallet.ui.theme.Gray
 import java.text.DecimalFormat
 import java.time.ZoneId
 
-private const val MAX_CATEGORY_COUNT = 5
-private const val PERCENT_MULTIPLIER = 100
-private const val PROGRESS_HEIGHT_DP = 8
+private const val MaxCategoryCount = 5
+private const val PercentMultiplier = 100
+private const val ProgressHeightDp = 8
 
 /** Spending insights for the filtered report. Only base-currency accounts, so currencies never mix. */
 @Composable
@@ -59,7 +59,7 @@ internal fun ReportInsights(state: ReportScreenState) {
     ) {
         Text("Spending insights", style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold))
         if (state.income > 0) {
-            val kept = (state.income - state.expenses) / state.income * PERCENT_MULTIPLIER
+            val kept = (state.income - state.expenses) / state.income * PercentMultiplier
             Fact("Savings rate", "${kept.toInt()}%")
         }
         Fact("Average per spending day", money(total / days))
@@ -67,17 +67,17 @@ internal fun ReportInsights(state: ReportScreenState) {
         Fact("Largest: ${largest.title ?: "Untitled"}", money(largest.amount.toDouble()))
 
         Text("Top categories", style = UI.typo.b2.style(fontWeight = FontWeight.Bold))
-        byCategory.take(MAX_CATEGORY_COUNT).forEach { (id, amount) ->
+        byCategory.take(MaxCategoryCount).forEach { (id, amount) ->
             val category = state.categories.firstOrNull { it.id.value == id }
             val share = if (total > 0) (amount / total).toFloat() else 0f
-            val categoryShare = (share * PERCENT_MULTIPLIER).toInt()
+            val categoryShare = (share * PercentMultiplier).toInt()
             Fact(
                 "${category?.name?.value ?: "Unspecified"} · $categoryShare%",
                 money(amount),
             )
             Box(
                 Modifier.fillMaxWidth()
-                    .height(PROGRESS_HEIGHT_DP.dp)
+                    .height(ProgressHeightDp.dp)
                     .clip(UI.shapes.rFull)
                     .background(UI.colors.pure)
             ) {

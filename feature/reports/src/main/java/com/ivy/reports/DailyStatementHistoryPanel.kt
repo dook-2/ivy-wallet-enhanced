@@ -16,7 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -53,7 +53,7 @@ fun DailyStatementHistoryPanel(
     if (LocalInspectionMode.current) return
     val model = historyViewModel ?: viewModel()
 
-    var showAll by remember { mutableStateOf(false) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         model.loadHistory()
@@ -171,6 +171,14 @@ private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
             Stat("Money in", statement.income.text(), Green, Modifier.weight(1f).fillMaxHeight())
             Stat("Money out", statement.expenditure.text(), Red, Modifier.weight(1f).fillMaxHeight())
         }
+        if (statement.skippedCount > 0) {
+            Section {
+                Text(
+                    "${statement.skippedCount} invalid transfer(s) left out. Check their accounts.",
+                    style = UI.typo.b2.style(color = Red),
+                )
+            }
+        }
         if (statement.accountBalances.isNotEmpty()) {
             Section {
                 Label("Accounts")
@@ -207,7 +215,11 @@ private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
             Section {
                 Label("Planned payments")
                 statement.plannedPayments.sortedBy { it.dueDate }.forEach {
-                    Line(it.title ?: "Planned transaction", money(it.amount.normalizedAssetCode, it.amount.amount))
+                    Line(
+                        it.title ?: "Planned transaction",
+                        money(it.amount.normalizedAssetCode, it.amount.amount),
+                        if (it.status == com.ivy.domain.statement.StatementPlannedPaymentStatus.OVERDUE) Red else UI.colors.pureInverse,
+                    )
                     val due = it.dueDate.atZone(ZoneId.of(statement.zoneId)).format(shortTime)
                     Muted("${it.status.name.lowercase().replaceFirstChar(Char::uppercase)} · ${name(it.accountId)} · due $due")
                 }

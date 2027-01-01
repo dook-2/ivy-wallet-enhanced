@@ -215,13 +215,20 @@ private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
             Section {
                 Label("Planned payments")
                 statement.plannedPayments.sortedBy { it.dueDate }.forEach {
+                    val statusColor =
+                        if (it.status == com.ivy.domain.statement.StatementPlannedPaymentStatus.OVERDUE) {
+                            Red
+                        } else {
+                            UI.colors.pureInverse
+                        }
                     Line(
                         it.title ?: "Planned transaction",
                         money(it.amount.normalizedAssetCode, it.amount.amount),
-                        if (it.status == com.ivy.domain.statement.StatementPlannedPaymentStatus.OVERDUE) Red else UI.colors.pureInverse,
+                        statusColor,
                     )
                     val due = it.dueDate.atZone(ZoneId.of(statement.zoneId)).format(shortTime)
-                    Muted("${it.status.name.lowercase().replaceFirstChar(Char::uppercase)} · ${name(it.accountId)} · due $due")
+                    val status = it.status.name.lowercase().replaceFirstChar(Char::uppercase)
+                    Muted("$status · ${name(it.accountId)} · due $due")
                 }
             }
         }

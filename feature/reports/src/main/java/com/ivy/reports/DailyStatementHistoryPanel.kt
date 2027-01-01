@@ -40,6 +40,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.toImmutableMap
 
 private const val InitialHistoryLimit = 3
 private const val MaxCategoryCount = 5
@@ -48,7 +50,7 @@ private const val MaxCategoryCount = 5
 fun DailyStatementHistoryPanel(
     modifier: Modifier = Modifier,
     historyViewModel: DailyStatementHistoryViewModel? = null,
-    categoryNames: Map<UUID, String> = emptyMap(),
+    categoryNames: ImmutableMap<UUID, String> = emptyMap<UUID, String>().toImmutableMap(),
 ) {
     // Keep the legacy ReportScreen Paparazzi baselines focused on the existing report UI.
     if (LocalInspectionMode.current) return
@@ -176,7 +178,7 @@ private fun Stat(
 @Composable
 private fun StatementDetail(
     statement: DailyStatement,
-    categoryNames: Map<UUID, String>,
+    categoryNames: ImmutableMap<UUID, String>,
     onClose: () -> Unit,
 ) {
     fun name(id: UUID) = statement.accountNames[id] ?: "Unknown account"
@@ -206,8 +208,11 @@ private fun StatementDetail(
 
         Section {
             Label("Net cash flow")
-            Line("Income − expenditure", netCashFlow(statement).text(),
-                if (netCashFlow(statement).values.all { it >= BigDecimal.ZERO }) Green else Red)
+            Line(
+                "Income − expenditure",
+                netCashFlow(statement).text(),
+                if (netCashFlow(statement).values.all { it >= BigDecimal.ZERO }) Green else Red,
+            )
             Muted("Transfers between your accounts are excluded.")
         }
 
@@ -250,6 +255,9 @@ private fun StatementDetail(
                 )
             }
         }
-        Muted("Updated from your current transaction records · Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}")
+        Muted(
+            "Updated from your current transaction records · " +
+                "Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}",
+        )
     }
 }

@@ -281,9 +281,10 @@ class DailyStatementCalculatorTest {
         assertEquals(1, result.skippedCount)
         assertEquals(0, result.transactionCount)
         assertEquals(0, result.plannedPayments.size)
-        assertEquals(emptyMap<String, BigDecimal>(), calculator.calculateOpeningBalances(
-            date, zone, listOf(brokenEarlier),
-        )[accountA])
+        assertEquals(
+            emptyMap<UUID, Map<String, BigDecimal>>(),
+            calculator.calculateOpeningBalances(date, zone, listOf(brokenEarlier)),
+        )
     }
 
     @Test

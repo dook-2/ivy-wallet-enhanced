@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/daily-statements-reminders
+      - feature/ui-statements-reports
   pull_request:
   workflow_dispatch:
 
@@ -82,13 +83,8 @@ jobs:
             ./gradlew --no-daemon :shared:data:core:connectedDebugAndroidTest
             ./gradlew --no-daemon :shared:domain:connectedDebugAndroidTest
 
-      - name: Assemble debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Compile reports Kotlin
+        run: ./gradlew --no-daemon :feature:reports:compileDebugKotlin
 
-      - name: Upload tested debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ivy-wallet-enhanced-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Assemble debug APK
+        run: ./gradlew --no-daemon :app:assembleDebug

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -22,7 +23,6 @@ import com.ivy.design.l0_system.style
 import com.ivy.wallet.ui.theme.Gray
 import java.text.DecimalFormat
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 private const val MAX_CATEGORY_COUNT = 5
 private const val PERCENT_MULTIPLIER = 100
@@ -31,19 +31,22 @@ private const val PROGRESS_HEIGHT_DP = 8
 /** Spending insights for the filtered report. Only base-currency accounts, so currencies never mix. */
 @Composable
 internal fun ReportInsights(state: ReportScreenState) {
-    val baseAccounts = state.accounts
-        .filter { (it.currency ?: state.baseCurrency) == state.baseCurrency }
-        .map { it.id }.toSet()
-    val settled = state.transactions.filter { it.dateTime != null }
-    val expenses = settled.filter { it.type == TransactionType.EXPENSE && it.accountId in baseAccounts }
+    val baseAccounts = remember(state.accounts, state.baseCurrency) {
+        state.accounts.filter { (it.currency ?: state.baseCurrency) == state.baseCurrency }
+            .map { it.id }.toSet()
+    }
+    val expenses = remember(state.transactions, baseAccounts) {
+        state.transactions.filter {
+            it.dateTime != null && it.type == TransactionType.EXPENSE && it.accountId in baseAccounts
+        }
+    }
     if (expenses.isEmpty()) return
 
     val format = DecimalFormat("#,##0.00")
     fun money(value: Double) = "${state.baseCurrency} ${format.format(value)}"
     val total = expenses.sumOf { it.amount.toDouble() }
     val dates = expenses.mapNotNull { it.dateTime?.atZone(ZoneId.systemDefault())?.toLocalDate() }
-    // Span from first to last expense in the report, inclusive.
-    val days = ChronoUnit.DAYS.between(dates.min(), dates.max()) + 1
+    val days = dates.distinct().size.coerceAtLeast(1)
     val largest = expenses.maxBy { it.amount }
     val byCategory = expenses.groupBy { it.categoryId }
         .map { (id, list) -> id to list.sumOf { it.amount.toDouble() } }
@@ -59,7 +62,7 @@ internal fun ReportInsights(state: ReportScreenState) {
             val kept = (state.income - state.expenses) / state.income * PERCENT_MULTIPLIER
             Fact("Savings rate", "${kept.toInt()}%")
         }
-        Fact("Average per day", money(total / days))
+        Fact("Average per spending day", money(total / days))
         Fact("Expenses recorded", expenses.size.toString())
         Fact("Largest: ${largest.title ?: "Untitled"}", money(largest.amount.toDouble()))
 

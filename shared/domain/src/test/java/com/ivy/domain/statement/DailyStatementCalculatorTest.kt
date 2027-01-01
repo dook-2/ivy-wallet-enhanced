@@ -53,7 +53,7 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
-    fun excludesTransactionsOutsideLocalDayButIncludesUnsettledTransactionsLikeIvyBalances() {
+    fun excludesTransactionsOutsideLocalDayAndUnsettledTransactions() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.EXPENSE,
                 Instant.parse("2026-12-23T23:59:59Z"), true, accountA, money("5.00")),
@@ -63,7 +63,7 @@ class DailyStatementCalculatorTest {
                 Instant.parse("2026-12-23T11:00:00Z"), false, accountA, money("99.00")),
         )
         val result = calculator.calculate(date, zone, generatedAt, transactions)
-        assertEquals(2, result.transactionCount)
+        assertEquals(1, result.transactionCount)
         assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
     }
 
@@ -192,8 +192,8 @@ class DailyStatementCalculatorTest {
             listOf(planned, ordinaryUnsettled),
             openingBalances = mapOf(accountA to mapOf("GHS" to BigDecimal("100.00"))),
         )
-        assertEquals(BigDecimal("5.00"), result.expenditure["GHS"])
-        assertEquals(BigDecimal("95.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
+        assertEquals(null, result.expenditure["GHS"])
+        assertEquals(BigDecimal("100.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
     }
 
     @Test
@@ -210,7 +210,7 @@ class DailyStatementCalculatorTest {
     }
 
     @Test
-    fun derivesOpeningBalanceFromAllEarlierLedgerEntriesIncludingUnsettled() {
+    fun derivesOpeningBalanceFromAllEarlierSettledEntries() {
         val transactions = listOf(
             StatementTransaction(UUID.randomUUID(), StatementTransactionType.INCOME,
                 Instant.parse("2026-12-22T08:00:00Z"), true, accountA, money("80.00")),
@@ -224,9 +224,9 @@ class DailyStatementCalculatorTest {
         val opening = calculator.calculateOpeningBalances(date, zone, transactions)
         val result = calculator.calculate(date, zone, generatedAt, transactions, opening)
 
-        assertEquals(BigDecimal("60.00"), result.accountBalances[accountA]?.opening?.get("GHS"))
+        assertEquals(BigDecimal("50.00"), result.accountBalances[accountA]?.opening?.get("GHS"))
         assertEquals(BigDecimal("-10.00"), result.accountBalances[accountA]?.movement?.get("GHS"))
-        assertEquals(BigDecimal("50.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
+        assertEquals(BigDecimal("40.00"), result.accountBalances[accountA]?.closing?.get("GHS"))
     }
 
     @Test
@@ -257,6 +257,33 @@ class DailyStatementCalculatorTest {
         assertEquals(23L * 60L * 60L, result.periodEndExclusive.epochSecond - result.periodStart.epochSecond)
         assertEquals(1, result.transactionCount)
         assertEquals(BigDecimal("4.00"), result.expenditure["GHS"])
+    }
+
+    @Test
+    fun skipsMalformedTransfersAndDropsPaymentsCompletedOnEarlierDays() {
+        val currentDay = Instant.parse("2026-12-23T08:00:00Z")
+        val previousDay = Instant.parse("2026-12-22T08:00:00Z")
+        val brokenToday = StatementTransaction(
+            UUID.randomUUID(), StatementTransactionType.TRANSFER, currentDay, true, accountA, money("5.00"),
+            destinationAccountId = accountA, destinationAmount = money("5.00"),
+        )
+        val brokenEarlier = StatementTransaction(
+            UUID.randomUUID(), StatementTransactionType.TRANSFER, previousDay, true, accountA, money("7.00"),
+            destinationAccountId = accountA, destinationAmount = money("7.00"),
+        )
+        val oldPayment = StatementPlannedPayment(
+            UUID.randomUUID(), "Old", StatementTransactionType.EXPENSE, accountA, money("1.00"), currentDay,
+            StatementPlannedPaymentStatus.UPCOMING, completedAt = Instant.parse("2026-12-01T00:00:00Z"),
+        )
+        val result = calculator.calculate(
+            date, zone, generatedAt, listOf(brokenToday, brokenEarlier), plannedPayments = listOf(oldPayment),
+        )
+        assertEquals(1, result.skippedCount)
+        assertEquals(0, result.transactionCount)
+        assertEquals(0, result.plannedPayments.size)
+        assertEquals(emptyMap<String, BigDecimal>(), calculator.calculateOpeningBalances(
+            date, zone, listOf(brokenEarlier),
+        )[accountA])
     }
 
     @Test

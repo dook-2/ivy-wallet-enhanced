@@ -5,6 +5,7 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
 
 jobs:
   assemble_demo_apk:
@@ -24,3 +25,11 @@ jobs:
 
       - name: Build Demo APK
         run: ./gradlew assembleDemo
+
+      - name: Publish downloadable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ivy-Wallet-Enhanced-Demo-APK
+          path: '**/build/outputs/apk/**/*.apk'
+          if-no-files-found: error
+          retention-days: 7

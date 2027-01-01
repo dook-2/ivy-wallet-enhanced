@@ -222,7 +222,7 @@ private fun BoxWithConstraintsScope.UI(
             ReportInsights(state)
 
             if (showDailyStatementPanel) {
-                DailyStatementHistoryPanel()
+                DailyStatementHistoryPanel(categoryNames = state.categories.associate { it.id.value to it.name.value })
             }
 
             TransactionsDividerLine(

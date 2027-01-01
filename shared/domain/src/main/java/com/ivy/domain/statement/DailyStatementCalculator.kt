@@ -114,7 +114,7 @@ data class DailyStatement(
     val skippedCount: Int = 0,
 )
 
-private fun StatementTransaction.isBrokenTransfer() =
+private fun StatementTransaction.isBrokenTransfer(): Boolean =
     type == StatementTransactionType.TRANSFER &&
         (destinationAccountId == null || destinationAccountId == sourceAccountId || destinationAmount == null)
 

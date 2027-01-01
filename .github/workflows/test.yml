@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/daily-statements-reminders
+      - feature/ui-statements-reports
   pull_request:
   workflow_dispatch:
 

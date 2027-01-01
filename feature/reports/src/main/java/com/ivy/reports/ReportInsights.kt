@@ -70,8 +70,17 @@ internal fun ReportInsights(state: ReportScreenState) {
         byCategory.take(MAX_CATEGORY_COUNT).forEach { (id, amount) ->
             val category = state.categories.firstOrNull { it.id.value == id }
             val share = if (total > 0) (amount / total).toFloat() else 0f
-            Fact("${category?.name?.value ?: "Unspecified"} · ${(share * 100).toInt()}%", money(amount))
-            Box(Modifier.fillMaxWidth().height(PROGRESS_HEIGHT_DP.dp).clip(UI.shapes.rFull).background(UI.colors.pure)) {
+            val categoryShare = (share * PERCENT_MULTIPLIER).toInt()
+            Fact(
+                "${category?.name?.value ?: "Unspecified"} · $categoryShare%",
+                money(amount),
+            )
+            Box(
+                Modifier.fillMaxWidth()
+                    .height(PROGRESS_HEIGHT_DP.dp)
+                    .clip(UI.shapes.rFull)
+                    .background(UI.colors.pure)
+            ) {
                 Box(
                     Modifier.fillMaxWidth(share).fillMaxHeight()
                         .background(category?.let { Color(it.color.value) } ?: Gray)

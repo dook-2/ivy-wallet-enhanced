@@ -79,7 +79,10 @@ fun DailyStatementHistoryPanel(
         if (model.runs.isEmpty()) {
             Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
-            model.runs.sortedByDescending { it.statementDate }.take(if (showAll) model.runs.size else InitialHistoryLimit).forEach { run ->
+            model.runs
+                .sortedByDescending { it.statementDate }
+                .take(if (showAll) model.runs.size else InitialHistoryLimit)
+                .forEach { run ->
                 HistoryRow(run) { model.openStatement(run) }
             }
             if (model.runs.size > InitialHistoryLimit) {
@@ -279,7 +282,6 @@ private fun StatementDetail(
         Muted("Recalculated from your current transaction records.")
     }
 }
-
 
 @Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {

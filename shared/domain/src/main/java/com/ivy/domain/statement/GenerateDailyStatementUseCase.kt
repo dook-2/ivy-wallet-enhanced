@@ -104,7 +104,12 @@ class GenerateDailyStatementUseCase @Inject constructor(
             plannedPayments = plannedPayments,
         )
 
-        if (existingRun != null) return initialStatement.copy(accountNames = accountNames, excludedAccountIds = excludedIds)
+        if (existingRun != null) {
+            return initialStatement.copy(
+                accountNames = accountNames,
+                excludedAccountIds = excludedIds,
+            )
+        }
 
         writeStatementRunDao.insertIfAbsent(
             DailyStatementRunEntity(

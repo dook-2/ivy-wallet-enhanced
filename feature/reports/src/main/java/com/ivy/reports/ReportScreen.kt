@@ -129,18 +129,20 @@ private fun BoxWithConstraintsScope.UI(
         state = listState
     ) {
         stickyHeader {
-            Toolbar(
-                onExport = {
-                    onEventHandler.invoke(ReportScreenEvent.OnExport(context = context))
-                },
-                onFilter = {
-                    onEventHandler.invoke(
-                        ReportScreenEvent.OnFilterOverlayVisible(
-                            filterOverlayVisible = true
+            Box(Modifier.background(UI.colors.pure)) {
+                Toolbar(
+                    onExport = {
+                        onEventHandler.invoke(ReportScreenEvent.OnExport(context = context))
+                    },
+                    onFilter = {
+                        onEventHandler.invoke(
+                            ReportScreenEvent.OnFilterOverlayVisible(
+                                filterOverlayVisible = true
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            }
         }
 
         item {

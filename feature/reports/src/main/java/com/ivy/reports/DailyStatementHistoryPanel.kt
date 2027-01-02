@@ -1,5 +1,11 @@
 package com.ivy.reports
 
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +43,6 @@ import com.ivy.wallet.ui.theme.Red
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlinx.collections.immutable.ImmutableMap
@@ -46,6 +51,7 @@ import kotlinx.collections.immutable.toImmutableMap
 private const val InitialHistoryLimit = 3
 private const val MaxCategoryCount = 5
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyStatementHistoryPanel(
     modifier: Modifier = Modifier,
@@ -60,8 +66,8 @@ fun DailyStatementHistoryPanel(
     LaunchedEffect(Unit) { model.loadHistory() }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Label("Daily statements", Modifier.weight(1f))
@@ -70,11 +76,13 @@ fun DailyStatementHistoryPanel(
             }
         }
         model.error?.let { Text(it, style = UI.typo.c.style(color = Red)) }
-        model.selectedStatement?.let { StatementDetail(it, categoryNames, model::clearSelection) }
         if (model.runs.isEmpty()) {
             Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
-            model.runs.take(if (showAll) model.runs.size else InitialHistoryLimit).forEach { run ->
+            model.runs
+                .sortedByDescending { it.statementDate }
+                .take(if (showAll) model.runs.size else InitialHistoryLimit)
+                .forEach { run ->
                 HistoryRow(run) { model.openStatement(run) }
             }
             if (model.runs.size > InitialHistoryLimit) {
@@ -84,10 +92,20 @@ fun DailyStatementHistoryPanel(
             }
         }
     }
+
+    model.selectedStatement?.let { statement ->
+        ModalBottomSheet(
+            onDismissRequest = model::clearSelection,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = UI.colors.pure,
+            contentColor = UI.colors.pureInverse,
+        ) {
+            StatementDetail(statement, categoryNames, model::clearSelection)
+        }
+    }
 }
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy")
-private val shortTime = DateTimeFormatter.ofPattern("d MMM, HH:mm")
 
 @Composable
 private fun Label(text: String, modifier: Modifier = Modifier) {
@@ -127,7 +145,7 @@ private fun Map<String, BigDecimal>.text(): String =
 
 private fun combineBalances(statement: DailyStatement, opening: Boolean): Map<String, BigDecimal> {
     val totals = mutableMapOf<String, BigDecimal>()
-    statement.accountBalances.values.forEach { balance ->
+    statement.accountBalances.filterKeys { it !in statement.excludedAccountIds }.values.forEach { balance ->
         val values = if (opening) balance.opening else balance.closing
         values.forEach { (asset, amount) ->
             totals[asset] = (totals[asset] ?: BigDecimal.ZERO).add(amount)
@@ -156,7 +174,7 @@ private fun HistoryRow(run: DailyStatementRunEntity, onClick: () -> Unit) {
                 LocalDate.parse(run.statementDate).format(dayFormat),
                 style = UI.typo.b2.style(fontWeight = FontWeight.Bold),
             )
-            Muted("Daily financial summary")
+            Muted("Tap to view summary")
         }
         Text("›", style = UI.typo.h2.style(color = Gray))
     }
@@ -182,13 +200,16 @@ private fun StatementDetail(
     onClose: () -> Unit,
 ) {
     fun name(id: UUID) = statement.accountNames[id] ?: "Unknown account"
-    val opening = combineBalances(statement, opening = true)
-    val closing = combineBalances(statement, opening = false)
+    val net = netCashFlow(statement)
     val categories = statement.categoryExpenditure.entries
-        .sortedByDescending { entry -> entry.value.values.fold(BigDecimal.ZERO, BigDecimal::add) }
+        .sortedByDescending { it.value.values.fold(BigDecimal.ZERO, BigDecimal::add) }
         .take(MaxCategoryCount)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(statement.date.format(dayFormat))
@@ -197,53 +218,56 @@ private fun StatementDetail(
             TextButton(onClick = onClose) { Text("Close") }
         }
 
-        Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            Stat("Opening balance", opening.text(), UI.colors.pureInverse, Modifier.weight(1f).fillMaxHeight())
-            Stat("Closing balance", closing.text(), Green, Modifier.weight(1f).fillMaxHeight())
+        Section {
+            Muted("Closing balance")
+            Text(
+                combineBalances(statement, opening = false).text(),
+                style = UI.typo.nH2.style(fontWeight = FontWeight.ExtraBold),
+            )
+            Divider()
+            Line("Opening balance", combineBalances(statement, opening = true).text())
+            if (statement.excludedAccountIds.isNotEmpty()) {
+                Muted("Totals leave out excluded accounts. Income and expenditure include all accounts.")
+            }
         }
-        Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
             Stat("Income", statement.income.text(), Green, Modifier.weight(1f).fillMaxHeight())
             Stat("Expenditure", statement.expenditure.text(), Red, Modifier.weight(1f).fillMaxHeight())
         }
 
-        Section {
-            Label("Net cash flow")
-            Line(
-                "Income − expenditure",
-                netCashFlow(statement).text(),
-                if (netCashFlow(statement).values.all { it >= BigDecimal.ZERO }) Green else Red,
-            )
-            Muted("Transfers between your accounts are excluded.")
-        }
-
-        if (statement.transfersOut.isNotEmpty() || statement.transfersIn.isNotEmpty()) {
-            Section {
-                Label("Transfers")
-                Line("Sent", statement.transfersOut.text(), Red)
-                Line("Received", statement.transfersIn.text(), Green)
+        Group("Summary") {
+            val color = when {
+                net.values.any { it.signum() < 0 } -> Red
+                net.values.any { it.signum() > 0 } -> Green
+                else -> UI.colors.pureInverse
             }
-        }
-
-        if (statement.accountBalances.isNotEmpty()) {
-            Section {
-                Label("Account balances")
-                statement.accountBalances.entries.sortedBy { name(it.key) }.forEach { (id, balance) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(name(id), style = UI.typo.b2.style(fontWeight = FontWeight.Bold))
-                        Line("Opening", balance.opening.text())
-                        Line("Closing", balance.closing.text(), Green)
-                    }
-                }
+            Line("Net cash flow", net.text(), color)
+            if (statement.transfersOut.isNotEmpty() || statement.transfersIn.isNotEmpty()) {
+                Divider()
+                Line("Transfers sent", statement.transfersOut.text())
+                Line("Transfers received", statement.transfersIn.text())
             }
         }
 
         if (categories.isNotEmpty()) {
-            Section {
-                Label("Expenditure by category")
-                categories.forEach { (id, amounts) ->
-                    val category = id?.let { categoryNames[it] } ?: "Uncategorised"
-                    Line(category, amounts.text())
+            Group("Expenditure by category") {
+                categories.forEachIndexed { index, (id, amounts) ->
+                    if (index > 0) Divider()
+                    Line(id?.let { categoryNames[it] } ?: "Uncategorised", amounts.text())
                 }
+            }
+        }
+
+        if (statement.accountBalances.isNotEmpty()) {
+            Group("Account balances") {
+                statement.accountBalances.entries
+                    .sortedBy { statement.accountNames[it.key].orEmpty() }
+                    .forEachIndexed { index, (id, balance) ->
+                        if (index > 0) Divider()
+                        Line(statement.accountNames[id] ?: "Unknown account", balance.closing.text())
+                        val excluded = if (id in statement.excludedAccountIds) " · Excluded from total" else ""
+                        Muted("Opened at ${balance.opening.text()}$excluded")
+                    }
             }
         }
 
@@ -255,9 +279,19 @@ private fun StatementDetail(
                 )
             }
         }
-        Muted(
-            "Updated from your current transaction records · " +
-                "Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}",
-        )
+        Muted("Recalculated from your current transaction records.")
     }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(title)
+        Section(content = content)
+    }
+}
+
+@Composable
+private fun Divider() {
+    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Gray.copy(alpha = 0.25f))
 }

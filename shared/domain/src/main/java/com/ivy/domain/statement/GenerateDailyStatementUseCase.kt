@@ -80,6 +80,7 @@ class GenerateDailyStatementUseCase @Inject constructor(
         }
         val ledgerOpening = calculator.calculateOpeningBalances(date, zoneId, ledger)
         val accountNames = accounts.associate { it.id.value to it.name.value }
+        val excludedIds = accounts.filterNot { it.includeInBalance }.map { it.id.value }.toSet()
         val opening = accounts.associate { account ->
             account.id.value to (
                 ledgerOpening[account.id.value]
@@ -103,7 +104,12 @@ class GenerateDailyStatementUseCase @Inject constructor(
             plannedPayments = plannedPayments,
         )
 
-        if (existingRun != null) return initialStatement.copy(accountNames = accountNames)
+        if (existingRun != null) {
+            return initialStatement.copy(
+                accountNames = accountNames,
+                excludedAccountIds = excludedIds,
+            )
+        }
 
         writeStatementRunDao.insertIfAbsent(
             DailyStatementRunEntity(
@@ -121,7 +127,7 @@ class GenerateDailyStatementUseCase @Inject constructor(
         val canonicalGeneratedAt = Instant.ofEpochMilli(canonicalRun.generatedAtEpochMillis)
 
         return if (canonicalGeneratedAt == initialGeneratedAt) {
-            initialStatement.copy(accountNames = accountNames)
+            initialStatement.copy(accountNames = accountNames, excludedAccountIds = excludedIds)
         } else {
             calculator.calculate(
                 date = date,
@@ -131,7 +137,7 @@ class GenerateDailyStatementUseCase @Inject constructor(
                 openingBalances = opening,
                 loans = loans,
                 plannedPayments = plannedPayments,
-            ).copy(accountNames = accountNames)
+            ).copy(accountNames = accountNames, excludedAccountIds = excludedIds)
         }
     }
 }

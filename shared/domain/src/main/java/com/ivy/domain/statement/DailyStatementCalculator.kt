@@ -112,6 +112,8 @@ data class DailyStatement(
     val plannedPayments: List<StatementPlannedPayment> = emptyList(),
     /** Malformed transfers excluded from this statement day's totals. */
     val skippedCount: Int = 0,
+    /** Accounts the user has left out of the total balance. */
+    val excludedAccountIds: Set<UUID> = emptySet(),
 )
 
 private fun StatementTransaction.isBrokenTransfer(): Boolean =

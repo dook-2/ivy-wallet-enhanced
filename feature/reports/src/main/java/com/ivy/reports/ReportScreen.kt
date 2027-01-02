@@ -70,6 +70,7 @@ import com.ivy.wallet.ui.theme.components.IvyToolbar
 import com.ivy.wallet.ui.theme.pureBlur
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import java.util.UUID
 
 @ExperimentalFoundationApi
@@ -222,7 +223,11 @@ private fun BoxWithConstraintsScope.UI(
             ReportInsights(state)
 
             if (showDailyStatementPanel) {
-                DailyStatementHistoryPanel()
+                DailyStatementHistoryPanel(
+                    categoryNames = state.categories.associate {
+                        it.id.value to it.name.value
+                    }.toImmutableMap(),
+                )
             }
 
             TransactionsDividerLine(

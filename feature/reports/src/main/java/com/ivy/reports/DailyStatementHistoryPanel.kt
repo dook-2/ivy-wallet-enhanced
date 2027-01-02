@@ -34,30 +34,30 @@ import com.ivy.design.l0_system.style
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.Red
-import java.text.DecimalFormat
 import java.math.BigDecimal
+import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.toImmutableMap
 
 private const val InitialHistoryLimit = 3
+private const val MaxCategoryCount = 5
 
 @Composable
 fun DailyStatementHistoryPanel(
     modifier: Modifier = Modifier,
     historyViewModel: DailyStatementHistoryViewModel? = null,
+    categoryNames: ImmutableMap<UUID, String> = emptyMap<UUID, String>().toImmutableMap(),
 ) {
     // Keep the legacy ReportScreen Paparazzi baselines focused on the existing report UI.
-    // The statement panel depends on a runtime ViewModel and is covered by its own logic tests.
     if (LocalInspectionMode.current) return
     val model = historyViewModel ?: viewModel()
-
     var showAll by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        model.loadHistory()
-    }
+    LaunchedEffect(Unit) { model.loadHistory() }
 
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -70,7 +70,7 @@ fun DailyStatementHistoryPanel(
             }
         }
         model.error?.let { Text(it, style = UI.typo.c.style(color = Red)) }
-        model.selectedStatement?.let { StatementDetail(it, model::clearSelection) }
+        model.selectedStatement?.let { StatementDetail(it, categoryNames, model::clearSelection) }
         if (model.runs.isEmpty()) {
             Section { Muted("No statements yet. Tap “+ Yesterday” to create your first.") }
         } else {
@@ -125,6 +125,25 @@ private fun money(asset: String, amount: BigDecimal): String =
 private fun Map<String, BigDecimal>.text(): String =
     if (isEmpty()) "—" else toSortedMap().entries.joinToString("\n") { money(it.key, it.value) }
 
+private fun combineBalances(statement: DailyStatement, opening: Boolean): Map<String, BigDecimal> {
+    val totals = mutableMapOf<String, BigDecimal>()
+    statement.accountBalances.values.forEach { balance ->
+        val values = if (opening) balance.opening else balance.closing
+        values.forEach { (asset, amount) ->
+            totals[asset] = (totals[asset] ?: BigDecimal.ZERO).add(amount)
+        }
+    }
+    return totals
+}
+
+private fun netCashFlow(statement: DailyStatement): Map<String, BigDecimal> {
+    val assets = statement.income.keys + statement.expenditure.keys
+    return assets.associateWith { asset ->
+        (statement.income[asset] ?: BigDecimal.ZERO)
+            .subtract(statement.expenditure[asset] ?: BigDecimal.ZERO)
+    }
+}
+
 @Composable
 private fun HistoryRow(run: DailyStatementRunEntity, onClick: () -> Unit) {
     Row(
@@ -137,7 +156,7 @@ private fun HistoryRow(run: DailyStatementRunEntity, onClick: () -> Unit) {
                 LocalDate.parse(run.statementDate).format(dayFormat),
                 style = UI.typo.b2.style(fontWeight = FontWeight.Bold),
             )
-            Muted(run.zoneId)
+            Muted("Daily financial summary")
         }
         Text("›", style = UI.typo.h2.style(color = Gray))
     }
@@ -157,8 +176,18 @@ private fun Stat(
 }
 
 @Composable
-private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
+private fun StatementDetail(
+    statement: DailyStatement,
+    categoryNames: ImmutableMap<UUID, String>,
+    onClose: () -> Unit,
+) {
     fun name(id: UUID) = statement.accountNames[id] ?: "Unknown account"
+    val opening = combineBalances(statement, opening = true)
+    val closing = combineBalances(statement, opening = false)
+    val categories = statement.categoryExpenditure.entries
+        .sortedByDescending { entry -> entry.value.values.fold(BigDecimal.ZERO, BigDecimal::add) }
+        .take(MaxCategoryCount)
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -167,75 +196,68 @@ private fun StatementDetail(statement: DailyStatement, onClose: () -> Unit) {
             }
             TextButton(onClick = onClose) { Text("Close") }
         }
+
         Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            Stat("Money in", statement.income.text(), Green, Modifier.weight(1f).fillMaxHeight())
-            Stat("Money out", statement.expenditure.text(), Red, Modifier.weight(1f).fillMaxHeight())
+            Stat("Opening balance", opening.text(), UI.colors.pureInverse, Modifier.weight(1f).fillMaxHeight())
+            Stat("Closing balance", closing.text(), Green, Modifier.weight(1f).fillMaxHeight())
         }
+        Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+            Stat("Income", statement.income.text(), Green, Modifier.weight(1f).fillMaxHeight())
+            Stat("Expenditure", statement.expenditure.text(), Red, Modifier.weight(1f).fillMaxHeight())
+        }
+
+        Section {
+            Label("Net cash flow")
+            Line(
+                "Income − expenditure",
+                netCashFlow(statement).text(),
+                if (netCashFlow(statement).values.all { it >= BigDecimal.ZERO }) Green else Red,
+            )
+            Muted("Transfers between your accounts are excluded.")
+        }
+
+        if (statement.transfersOut.isNotEmpty() || statement.transfersIn.isNotEmpty()) {
+            Section {
+                Label("Transfers")
+                Line("Sent", statement.transfersOut.text(), Red)
+                Line("Received", statement.transfersIn.text(), Green)
+            }
+        }
+
+        if (statement.accountBalances.isNotEmpty()) {
+            Section {
+                Label("Account balances")
+                statement.accountBalances.entries.sortedBy { name(it.key) }.forEach { (id, balance) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(name(id), style = UI.typo.b2.style(fontWeight = FontWeight.Bold))
+                        Line("Opening", balance.opening.text())
+                        Line("Closing", balance.closing.text(), Green)
+                    }
+                }
+            }
+        }
+
+        if (categories.isNotEmpty()) {
+            Section {
+                Label("Expenditure by category")
+                categories.forEach { (id, amounts) ->
+                    val category = id?.let { categoryNames[it] } ?: "Uncategorised"
+                    Line(category, amounts.text())
+                }
+            }
+        }
+
         if (statement.skippedCount > 0) {
             Section {
                 Text(
-                    "${statement.skippedCount} invalid transfer(s) left out. Check their accounts.",
+                    "${statement.skippedCount} invalid transfer(s) excluded. Check their accounts.",
                     style = UI.typo.b2.style(color = Red),
                 )
             }
         }
-        if (statement.accountBalances.isNotEmpty()) {
-            Section {
-                Label("Accounts")
-                statement.accountBalances.entries.sortedBy { name(it.key) }.forEach { (id, balance) ->
-                    Line(name(id), balance.closing.text())
-                    Muted("Opened ${balance.opening.text()}  ·  Change ${balance.movement.text()}")
-                    statement.accountIncome[id]?.let { Line("  In", it.text(), Green) }
-                    statement.accountExpenditure[id]?.let { Line("  Out", it.text(), Red) }
-                }
-            }
-        }
-        if (statement.transferDetails.isNotEmpty()) {
-            Section {
-                Label("Transfers")
-                statement.transferDetails.forEach {
-                    val sent = money(it.sourceAmount.assetCode, it.sourceAmount.amount)
-                    val got = money(it.destinationAmount.assetCode, it.destinationAmount.amount)
-                    Line(
-                        "${name(it.sourceAccountId)} → ${name(it.destinationAccountId)}",
-                        if (sent == got) sent else "$sent\n→ $got",
-                    )
-                }
-            }
-        }
-        if (statement.debtDetails.isNotEmpty()) {
-            Section {
-                Label("Outstanding debts")
-                Line("You owe", statement.debtPayable.text(), Red)
-                Line("Owed to you", statement.debtReceivable.text(), Green)
-                statement.debtDetails.forEach { Line(it.name, money(it.assetCode, it.outstanding)) }
-            }
-        }
-        if (statement.plannedPayments.isNotEmpty()) {
-            Section {
-                Label("Planned payments")
-                statement.plannedPayments.sortedBy { it.dueDate }.forEach {
-                    val statusColor =
-                        if (it.status == com.ivy.domain.statement.StatementPlannedPaymentStatus.OVERDUE) {
-                            Red
-                        } else {
-                            UI.colors.pureInverse
-                        }
-                    Line(
-                        it.title ?: "Planned transaction",
-                        money(it.amount.normalizedAssetCode, it.amount.amount),
-                        statusColor,
-                    )
-                    val due = it.dueDate.atZone(ZoneId.of(statement.zoneId)).format(shortTime)
-                    val status = it.status.name.lowercase().replaceFirstChar(Char::uppercase)
-                    Muted("$status · ${name(it.accountId)} · due $due")
-                }
-            }
-        }
         Muted(
-            "Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}. " +
-                "Balances are recalculated from your current ledger. " +
-                "Edits to a loan’s principal are not versioned.",
+            "Updated from your current transaction records · " +
+                "Generated ${statement.generatedAt.atZone(ZoneId.of(statement.zoneId)).format(shortTime)}",
         )
     }
 }
